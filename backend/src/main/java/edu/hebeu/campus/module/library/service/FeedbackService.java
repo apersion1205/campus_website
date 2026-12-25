@@ -9,8 +9,11 @@ import edu.hebeu.campus.module.library.dto.LibraryDtos.FeedbackRequest;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.FeedbackView;
 import edu.hebeu.campus.module.library.entity.Feedback;
 import edu.hebeu.campus.module.library.mapper.FeedbackMapper;
+import edu.hebeu.campus.module.message.service.MessageService;
 import edu.hebeu.campus.module.system.entity.SysUser;
 import edu.hebeu.campus.module.system.mapper.SysUserMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -22,18 +25,25 @@ import java.util.stream.Collectors;
 
 /**
  * 反馈与举报：任何人可提交，登录用户可查看自己的反馈，管理员处理并回复。
+ * 管理员填写回复时通过站内信私信通知提交者（复用消息模块的会话与 WebSocket 推送）。
  */
 @Service
 public class FeedbackService {
+
+    private static final Logger log = LoggerFactory.getLogger(FeedbackService.class);
+    private static final Map<String, String> STATUS_LABEL = Map.of(
+            "PENDING", "待处理", "PROCESSING", "处理中", "RESOLVED", "已解决", "REJECTED", "已驳回", "CLOSED", "已关闭");
 
     public static final String STATUS_PENDING = "PENDING";
 
     private final FeedbackMapper mapper;
     private final SysUserMapper userMapper;
+    private final MessageService messageService;
 
-    public FeedbackService(FeedbackMapper mapper, SysUserMapper userMapper) {
+    public FeedbackService(FeedbackMapper mapper, SysUserMapper userMapper, MessageService messageService) {
         this.mapper = mapper;
         this.userMapper = userMapper;
+        this.messageService = messageService;
     }
 
     public FeedbackView submit(Long userId, FeedbackRequest request) {
@@ -80,7 +90,26 @@ public class FeedbackService {
         feedback.setHandlerId(handlerId);
         feedback.setHandledAt(LocalDateTime.now());
         mapper.updateById(feedback);
+        notifySubmitter(feedback, handlerId);
         return toViews(List.of(feedback)).get(0);
+    }
+
+    /** 反馈处理结果通过站内信通知提交者；通知失败不影响反馈处理本身 */
+    private void notifySubmitter(Feedback feedback, Long handlerId) {
+        if (feedback.getUserId() == null || Objects.equals(feedback.getUserId(), handlerId)) {
+            return;
+        }
+        try {
+            String label = STATUS_LABEL.getOrDefault(feedback.getStatus(), feedback.getStatus());
+            StringBuilder text = new StringBuilder("【反馈处理通知】您的反馈《")
+                    .append(feedback.getTitle()).append("》状态已更新为「").append(label).append("」。");
+            if (feedback.getAdminReply() != null && !feedback.getAdminReply().isBlank()) {
+                text.append("回复：").append(feedback.getAdminReply());
+            }
+            messageService.sendSystemMessage(handlerId, feedback.getUserId(), text.toString());
+        } catch (Exception ex) {
+            log.warn("发送反馈处理站内信失败 feedbackId={}: {}", feedback.getId(), ex.getMessage());
+        }
     }
 
     private List<FeedbackView> toViews(List<Feedback> list) {

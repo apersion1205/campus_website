@@ -124,6 +124,38 @@ public class PublicLibraryController {
         return builder.body(body);
     }
 
+    @Operation(summary = "图片内联查看（仅限常见位图类型，用于树洞图片展示）")
+    @GetMapping("/files/{id}/view")
+    public ResponseEntity<StreamingResponseBody> view(@PathVariable Long id) {
+        FileObject file = materialService.requireFile(id);
+        String mime = file.getMime() == null ? "" : file.getMime().toLowerCase();
+        MediaType mediaType = switch (mime) {
+            case "image/png" -> MediaType.IMAGE_PNG;
+            case "image/jpeg", "image/jpg" -> MediaType.IMAGE_JPEG;
+            case "image/gif" -> MediaType.IMAGE_GIF;
+            case "image/webp" -> MediaType.parseMediaType("image/webp");
+            default -> null;
+        };
+        if (mediaType == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文件不存在");
+        }
+        InputStream inputStream = fileStorageService.download(file.getObjectKey());
+        StreamingResponseBody body = out -> {
+            try (InputStream in = inputStream) {
+                in.transferTo(out);
+            }
+        };
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400");
+        if (file.getSize() != null && file.getSize() > 0) {
+            builder.contentLength(file.getSize());
+        }
+        return builder.body(body);
+    }
+
     @Operation(summary = "提交反馈/举报（登录用户自动关联账号，游客可留联系方式）")
     @PostMapping("/feedback")
     public Result<FeedbackView> feedback(@Valid @RequestBody FeedbackRequest request,

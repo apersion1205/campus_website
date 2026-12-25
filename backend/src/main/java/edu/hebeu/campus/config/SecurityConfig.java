@@ -1,6 +1,7 @@
 package edu.hebeu.campus.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.api.Result;
 import edu.hebeu.campus.security.JwtAuthenticationFilter;
@@ -55,9 +56,13 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        // 流式下载的异步分发与错误页转发不再重复鉴权（首次请求已鉴权）
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // 仅开放换取/刷新令牌与统一身份认证入口；/auth/me、/auth/logout 需要登录态
                         .requestMatchers("/api/v1/auth/token", "/api/v1/auth/refresh", "/api/v1/auth/sso/**").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
+                        // WebSocket 握手放行，鉴权在 STOMP CONNECT 帧中由 WebSocketConfig 校验 JWT
+                        .requestMatchers("/ws", "/ws/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()

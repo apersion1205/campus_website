@@ -31,6 +31,9 @@ public class SysUser {
     /** ACTIVE / DISABLED */
     private String status;
 
+    /** 禁言截止时间（为空表示未禁言） */
+    private LocalDateTime mutedUntil;
+
     private LocalDateTime lastLoginAt;
 
     private LocalDateTime createdAt;

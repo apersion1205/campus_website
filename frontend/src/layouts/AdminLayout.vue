@@ -13,6 +13,8 @@ const allMenus = [
   { name: 'admin-competition-applications', label: '竞赛申请审核', permission: 'competition:review' },
   { name: 'admin-library', label: '资料库管理', permission: 'material:review' },
   { name: 'admin-notices', label: '通知与平台', permission: 'notice:manage' },
+  { name: 'admin-announcements', label: '公告群发', permission: 'announcement:publish' },
+  { name: 'admin-holes', label: '树洞管理', permission: 'hole:moderate' },
   { name: 'admin-services', label: '服务入口管理', permission: 'service:manage' },
 ]
 

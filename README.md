@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-**M0 项目骨架已完成**（2026-12-25）：前后端脚手架、统一响应与异常处理、JWT 基础、Flyway 初始迁移、本地 Docker 基础设施与响应式首页已完成，后端与前端构建、单元测试均通过。下一个里程碑：M1 认证与权限（统一身份认证适配层 + RBAC）。
+**M4 站内信与树洞已完成**（2026-12-26）：M0–M4 均已交付（认证与 RBAC、主页与三模式日历、课程资料库与内容安全、通知公告爬取、站内信私信/附件/STOMP WebSocket 推送/公告群发、树洞匿名社区与后台审核禁言）。真实学校统一身份认证仍待 8:00–20:00 抓包后接入（当前开发环境使用模拟登录）。下一步：M5 教务真实对接、测试、压测与上线部署。
 
 ## 文档
 
@@ -17,7 +17,7 @@
 
 ## 技术栈
 
-- **前端**：Vue 3 + TypeScript + Vite + Pinia + Vue Router + Element Plus + Axios（`frontend/`）
+- **前端**：Vue 3 + TypeScript + Vite + Pinia + Vue Router + Element Plus + Axios + `@stomp/stompjs`（`frontend/`）
 - **后端**：JDK 17+、Spring Boot 3.5、Spring Security 6、MyBatis-Plus 3.5、MySQL 8、Redis 7、MinIO、JWT（jjwt 0.13）、Flyway、SpringDoc OpenAPI（`backend/`）
 - **部署**：Docker Compose、Nginx、GitHub Actions
 
@@ -71,6 +71,7 @@ mvn spring-boot:run
 启动时 Flyway 自动执行 `db/migration` 下的迁移脚本。验证：
 
 - 健康检查：<http://localhost:8080/api/v1/health>
+- WebSocket：`ws://localhost:8080/ws`（STOMP，CONNECT 帧携带 `Authorization: Bearer <accessToken>`）
 - 接口文档：<http://localhost:8080/swagger-ui.html>
 - Actuator：<http://localhost:8080/actuator/health>
 
@@ -94,10 +95,10 @@ cd frontend && npm run build           # 类型检查 + 生产构建
 
 | 里程碑 | 时间 | 内容 | 状态 |
 |---|---|---|---|
-| M0 | 2026-12-28 ~ 2027-01-10 | 立项、骨架与预研 | 进行中（骨架完成） |
-| M1 | 2027-01-11 ~ 01-24 | 认证与权限 | 未开始 |
-| M2 | 2027-01-25 ~ 02-21 | 主页与日历 | 未开始 |
-| M3 | 2027-02-22 ~ 03-28 | 课程资料库与内容安全 | 未开始 |
-| M4 | 2027-03-29 ~ 04-11 | 站内信与树洞 | 未开始 |
+| M0 | 2026-12-28 ~ 2027-01-10 | 立项、骨架与预研 | 已完成（2026-12-26 提前） |
+| M1 | 2027-01-11 ~ 01-24 | 认证与权限 | 已完成（模拟 SSO，真实 SSO 待抓包） |
+| M2 | 2027-01-25 ~ 02-21 | 主页与日历 | 已完成 |
+| M3 | 2027-02-22 ~ 03-28 | 课程资料库与内容安全 | 已完成 |
+| M4 | 2027-03-29 ~ 04-11 | 站内信与树洞 | 已完成（2026-12-26 提前） |
 | M5 | 2027-04-12 ~ 04-25 | 教务对接、测试与上线 | 未开始 |
 | M6 | 2027-04-26 ~ 04-30 | 收尾与面试准备 | 未开始 |

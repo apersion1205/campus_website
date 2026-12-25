@@ -59,6 +59,18 @@ const router = createRouter({
           component: () => import('@/views/NoticesView.vue'),
           meta: { title: '通知公告' },
         },
+        {
+          path: 'messages',
+          name: 'messages',
+          component: () => import('@/views/MessagesView.vue'),
+          meta: { title: '站内信', requiresAuth: true },
+        },
+        {
+          path: 'holes',
+          name: 'holes',
+          component: () => import('@/views/HolesView.vue'),
+          meta: { title: '树洞' },
+        },
       ],
     },
     {
@@ -99,6 +111,18 @@ const router = createRouter({
               name: 'admin-notices',
               component: () => import('@/views/admin/AdminNoticesView.vue'),
               meta: { title: '通知与平台', requiresAuth: true, permission: 'notice:manage' },
+            },
+            {
+              path: 'announcements',
+              name: 'admin-announcements',
+              component: () => import('@/views/admin/AdminAnnouncementsView.vue'),
+              meta: { title: '公告群发', requiresAuth: true, permission: 'announcement:publish' },
+            },
+            {
+              path: 'holes',
+              name: 'admin-holes',
+              component: () => import('@/views/admin/AdminHolesView.vue'),
+              meta: { title: '树洞管理', requiresAuth: true, permission: 'hole:moderate' },
             },
             {
               path: 'services',

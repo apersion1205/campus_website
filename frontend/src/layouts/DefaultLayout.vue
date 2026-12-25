@@ -2,34 +2,44 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { useNotifyStore } from '@/stores/notify'
 import { useUserStore } from '@/stores/user'
 
 interface NavItem {
   label: string
   to?: string
   disabled?: boolean
+  badge?: number
 }
 
 const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
   { label: '日历', to: '/calendar' },
   { label: '课程资料库', to: '/library' },
-  { label: '站内信', disabled: true },
-  { label: '树洞', disabled: true },
+  { label: '站内信', to: '/messages' },
+  { label: '树洞', to: '/holes' },
   { label: '反馈', disabled: true },
 ]
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const notifyStore = useNotifyStore()
 const drawerVisible = ref(false)
 
-// 拥有任意后台权限码的用户显示"管理后台"入口
-const navItems = computed<NavItem[]>(() =>
-  userStore.permissions.length > 0
-    ? [...baseNavItems, { label: '管理后台', to: '/admin' }]
-    : baseNavItems,
-)
+function formatBadge(count: number): string {
+  return count > 99 ? '99+' : String(count)
+}
+
+// 拥有任意后台权限码的用户显示"管理后台"入口；站内信显示未读角标
+const navItems = computed<NavItem[]>(() => {
+  const items = baseNavItems.map((item) =>
+    item.to === '/messages' && notifyStore.messageUnread > 0
+      ? { ...item, badge: notifyStore.messageUnread }
+      : item,
+  )
+  return userStore.permissions.length > 0 ? [...items, { label: '管理后台', to: '/admin' }] : items
+})
 
 watch(
   () => route.fullPath,
@@ -50,11 +60,25 @@ function handleLogout() {
   })()
 }
 
+watch(
+  () => userStore.isLoggedIn,
+  (loggedIn) => {
+    if (loggedIn) {
+      notifyStore.connect()
+    } else {
+      notifyStore.disconnect()
+    }
+  },
+)
+
 onMounted(() => {
-  if (userStore.isLoggedIn && !userStore.user) {
-    void userStore.loadMe().catch(() => {
-      // 令牌失效时由 http 拦截器统一处理
-    })
+  if (userStore.isLoggedIn) {
+    notifyStore.connect()
+    if (!userStore.user) {
+      void userStore.loadMe().catch(() => {
+        // 令牌失效时由 http 拦截器统一处理
+      })
+    }
   }
 })
 </script>
@@ -75,6 +99,7 @@ onMounted(() => {
           <template v-for="item in navItems" :key="item.label">
             <router-link v-if="item.to" :to="item.to" class="nav__item" active-class="nav__item--active">
               {{ item.label }}
+              <span v-if="item.badge" class="nav__badge">{{ formatBadge(item.badge) }}</span>
             </router-link>
             <span v-else class="nav__item nav__item--disabled" :title="`${item.label}（后续里程碑开放）`">
               {{ item.label }}
@@ -118,6 +143,7 @@ onMounted(() => {
         <template v-for="item in navItems" :key="item.label">
           <router-link v-if="item.to" :to="item.to" class="drawer-nav__item">
             {{ item.label }}
+            <span v-if="item.badge" class="nav__badge">{{ formatBadge(item.badge) }}</span>
           </router-link>
           <span v-else class="drawer-nav__item drawer-nav__item--disabled">
             {{ item.label }}（后续开放）
@@ -216,6 +242,20 @@ onMounted(() => {
 .nav__item:hover {
   background: var(--campus-primary-soft);
   color: var(--campus-primary);
+}
+
+.nav__badge {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
 }
 
 .nav__item--active {
