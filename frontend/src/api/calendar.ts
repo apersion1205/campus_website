@@ -146,9 +146,7 @@ export function deleteEvent(id: number): Promise<void> {
   return del<void>(`/calendar/events/${id}`)
 }
 
-export function importMockExams(): Promise<number> {
-  return post<number>('/calendar/events/import/mock')
-}
+
 
 // ---------- 课程表 ----------
 
@@ -168,9 +166,7 @@ export function deleteCourse(id: number): Promise<void> {
   return del<void>(`/calendar/courses/${id}`)
 }
 
-export function importMockCourses(): Promise<number> {
-  return post<number>('/calendar/courses/import/mock')
-}
+
 
 // ---------- 竞赛申请 ----------
 

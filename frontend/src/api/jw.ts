@@ -1,0 +1,99 @@
+import { del, get, post, put } from './http'
+
+export interface JwTerm {
+  xnm: number
+  xqm: number
+  name: string
+}
+
+export interface JwStatus {
+  mode: string
+  adapter: string
+  requiresBinding: boolean
+  bound: boolean
+  autoSync: boolean
+  lastSyncAt?: string
+  sessionExpireAt?: string
+  currentTerm: JwTerm
+}
+
+export interface JwGrade {
+  jwId: string
+  courseName: string
+  credit?: number
+  score?: string
+  gpa?: string
+  termName: string
+  courseType?: string
+}
+
+export interface JwCourse {
+  jwId: string
+  name: string
+  teacher?: string
+  location?: string
+  weekday: number
+  startSection: number
+  endSection: number
+  startWeek: number
+  endWeek: number
+  weekType: string
+  credit?: number
+  assessmentType?: string
+  hours?: number
+}
+
+export interface JwExam {
+  jwId: string
+  title: string
+  eventType: string
+  startTime: string
+  endTime: string
+  location?: string
+  remark?: string
+}
+
+export interface JwImportResult {
+  imported: number
+}
+
+export interface JwTermParams {
+  xnm?: number
+  xqm?: number
+}
+
+export function fetchJwStatus(): Promise<JwStatus> {
+  return get<JwStatus>('/jw/status')
+}
+
+export function bindJwAccount(username: string, password: string): Promise<JwStatus> {
+  return post<JwStatus>('/jw/bind', { username: username || undefined, password })
+}
+
+export function unbindJwAccount(): Promise<JwStatus> {
+  return del<JwStatus>('/jw/bind')
+}
+
+export function setJwAutoSync(enabled: boolean): Promise<JwStatus> {
+  return put<JwStatus>('/jw/auto-sync', { enabled })
+}
+
+export function fetchJwGrades(params: JwTermParams = {}): Promise<JwGrade[]> {
+  return get<JwGrade[]>('/jw/grades', { params })
+}
+
+export function fetchJwTimetable(params: JwTermParams = {}): Promise<JwCourse[]> {
+  return get<JwCourse[]>('/jw/timetable', { params })
+}
+
+export function fetchJwExams(params: JwTermParams = {}): Promise<JwExam[]> {
+  return get<JwExam[]>('/jw/exams', { params })
+}
+
+export function importJwExams(): Promise<JwImportResult> {
+  return post<JwImportResult>('/jw/import/exams')
+}
+
+export function importJwTimetable(): Promise<JwImportResult> {
+  return post<JwImportResult>('/jw/import/timetable')
+}

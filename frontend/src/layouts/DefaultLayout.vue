@@ -15,6 +15,7 @@ interface NavItem {
 const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
   { label: '日历', to: '/calendar' },
+  { label: '教务查询', to: '/jw' },
   { label: '课程资料库', to: '/library' },
   { label: '站内信', to: '/messages' },
   { label: '树洞', to: '/holes' },

@@ -109,7 +109,6 @@ public class CourseService {
         Set<Long> ids = courses.stream().map(Course::getId).collect(Collectors.toSet());
         Map<Long, Long> counts = new HashMap<>();
         List<Material> materials = materialMapper.selectList(Wrappers.<Material>lambdaQuery()
-                .select(Material::getCourseId)
                 .eq(Material::getStatus, MaterialService.STATUS_APPROVED)
                 .eq(Material::getCategory, MaterialService.CATEGORY_COURSE)
                 .in(Material::getCourseId, ids));

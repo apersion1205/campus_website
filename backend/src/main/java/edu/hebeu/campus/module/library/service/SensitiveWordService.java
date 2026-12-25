@@ -37,7 +37,7 @@ public class SensitiveWordService {
         List<SensitiveWord> words = mapper.selectList(Wrappers.<SensitiveWord>lambdaQuery().eq(SensitiveWord::getEnabled, 1));
         for (SensitiveWord sw : words) {
             String word = sw.getWord();
-            if (word == null || word.isBlank()) {
+            if (word == null || word.isBlank() || sw.getEnabled() == null || sw.getEnabled() != 1) {
                 continue;
             }
             Node node = newRoot;

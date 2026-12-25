@@ -60,6 +60,12 @@ const router = createRouter({
           meta: { title: '通知公告' },
         },
         {
+          path: 'jw',
+          name: 'jw',
+          component: () => import('@/views/JwView.vue'),
+          meta: { title: '教务查询', requiresAuth: true },
+        },
+        {
           path: 'messages',
           name: 'messages',
           component: () => import('@/views/MessagesView.vue'),

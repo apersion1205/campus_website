@@ -13,14 +13,17 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+!deploy/.env.prod.example
 *.pem
 *.key
 *.p12
 *.jks
 application-local.yml
 application-local.properties
-application-prod.yml
-application-prod.properties
+
+# ---------- 部署密钥与备份（不入库） ----------
+deploy/certs/
+deploy/backups/
 
 # ---------- Java / Maven ----------
 target/

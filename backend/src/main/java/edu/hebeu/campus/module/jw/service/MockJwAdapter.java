@@ -1,7 +1,10 @@
 package edu.hebeu.campus.module.jw.service;
 
+import edu.hebeu.campus.common.api.ErrorCode;
+import edu.hebeu.campus.common.exception.BusinessException;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -12,11 +15,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 开发/演示环境的模拟教务数据：按 userId 生成确定性的考试与课表，供前端与测试使用。
- * 真实对接后由 ZfV9JwAdapter 替换（通过配置开关切换）。
+ * 开发/演示环境的模拟教务数据：按 userId 生成确定性的考试、课表与成绩，供前端与测试使用。
+ * 真实对接时通过配置 campus.jw.mode=zf 切换到 ZfV9JwAdapter。
  */
 @Component
 public class MockJwAdapter implements JwAdapter {
+
+    public static final String CODE = "mock";
+
+    @Override
+    public String code() {
+        return CODE;
+    }
+
+    @Override
+    public boolean requiresBinding() {
+        return false;
+    }
+
+    @Override
+    public boolean isBound(Long userId) {
+        return true;
+    }
+
+    @Override
+    public void bind(Long userId, String username, String password) {
+        throw new BusinessException(ErrorCode.BAD_REQUEST, "当前为模拟教务模式，无需绑定教务账号");
+    }
+
+    @Override
+    public void unbind(Long userId) {
+        // 模拟模式无需解绑
+    }
 
     @Override
     public List<JwExam> fetchExams(Long userId) {
@@ -51,5 +81,19 @@ public class MockJwAdapter implements JwAdapter {
         courses.add(new JwCourse("mock-course-" + userId + "-5", "算法设计与分析", "赵老师", "J01西108",
                 5, 7, 8, 1, 8, "ODD", new BigDecimal("2.0"), "ASSESS", 32));
         return courses;
+    }
+
+    @Override
+    public List<JwGrade> fetchGrades(Long userId) {
+        List<JwGrade> grades = new ArrayList<>();
+        String term1 = "2026-2027 第一学期";
+        grades.add(new JwGrade("mock-grade-" + userId + "-1", "数据结构", new BigDecimal("4.0"), "92", "4.2", term1, "专业必修"));
+        grades.add(new JwGrade("mock-grade-" + userId + "-2", "操作系统", new BigDecimal("3.5"), "88", "3.7", term1, "专业必修"));
+        grades.add(new JwGrade("mock-grade-" + userId + "-3", "计算机网络", new BigDecimal("3.0"), "优秀", "4.5", term1, "专业选修"));
+        grades.add(new JwGrade("mock-grade-" + userId + "-4", "大学英语", new BigDecimal("2.0"), "81", "3.1", term1, "公共必修"));
+        String term2 = "2025-2026 第二学期";
+        grades.add(new JwGrade("mock-grade-" + userId + "-5", "高等数学（下）", new BigDecimal("5.0"), "77", "2.7", term2, "公共必修"));
+        grades.add(new JwGrade("mock-grade-" + userId + "-6", "线性代数", new BigDecimal("2.5"), "85", "3.5", term2, "公共必修"));
+        return grades;
     }
 }

@@ -1,0 +1,124 @@
+# 生产环境编排：Nginx(前端静态资源 + 反向代理 + HTTPS) + backend + MySQL + Redis + MinIO
+# 使用方式：
+#   1. 复制 deploy/.env.prod.example 为 deploy/.env.prod 并填写全部密钥
+#   2. 将 HTTPS 证书放到 deploy/certs/fullchain.pem 与 deploy/certs/privkey.pem
+#   3. docker compose --env-file deploy/.env.prod -f deploy/docker-compose.yml up -d --build
+name: campus-website
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: campus-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env.prod 中配置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-campus_website}
+      MYSQL_USER: ${MYSQL_USER:-campus}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env.prod 中配置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks: [campus]
+
+  redis:
+    image: redis:7.2.3
+    container_name: campus-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?请在 .env.prod 中配置 REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [campus]
+
+  minio:
+    image: minio/minio:RELEASE.2023-09-30T07-02-29Z
+    container_name: campus-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请在 .env.prod 中配置 MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env.prod 中配置 MINIO_ROOT_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - minio_data:/data
+    networks: [campus]
+
+  backend:
+    build:
+      context: ../backend
+    container_name: campus-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: 8080
+      TZ: Asia/Shanghai
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-campus_website}
+      MYSQL_USER: ${MYSQL_USER:-campus}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-campus-website}
+      CAMPUS_JWT_SECRET: ${CAMPUS_JWT_SECRET:?请在 .env.prod 中配置 CAMPUS_JWT_SECRET}
+      CAMPUS_CORS_ORIGINS: https://${DOMAIN:?请在 .env.prod 中配置 DOMAIN}
+      CAMPUS_ADMIN_STUDENT_NO: ${CAMPUS_ADMIN_STUDENT_NO:-}
+      CAMPUS_SSO_MOCK: "false"
+      CAMPUS_JW_MODE: ${CAMPUS_JW_MODE:-zf}
+      CAMPUS_JW_SESSION_KEY: ${CAMPUS_JW_SESSION_KEY:?请在 .env.prod 中配置 CAMPUS_JW_SESSION_KEY}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    networks: [campus]
+
+  nginx:
+    build:
+      context: ../frontend
+    container_name: campus-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/campus.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ./certbot:/var/www/certbot:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks: [campus]
+
+networks:
+  campus:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
+  minio_data:

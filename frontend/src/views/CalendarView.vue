@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { adminCreateCompetition } from '@/api/admin'
+import { importJwExams, importJwTimetable } from '@/api/jw'
 import * as calendarApi from '@/api/calendar'
 import type {
   CompetitionType,
@@ -222,8 +223,8 @@ async function removeEvent() {
 
 async function importExams() {
   try {
-    const count = await calendarApi.importMockExams()
-    ElMessage.success(count > 0 ? `已导入 ${count} 条考试安排（模拟数据）` : '没有可导入的考试安排（可能已导入或时间冲突）')
+    const result = await importJwExams()
+    ElMessage.success(result.imported > 0 ? `已导入 ${result.imported} 条考试安排` : '没有可导入的考试安排（可能已导入或时间冲突）')
     await loadMonth()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '导入失败')
@@ -338,8 +339,8 @@ async function removeCourse() {
 
 async function importCourses() {
   try {
-    const count = await calendarApi.importMockCourses()
-    ElMessage.success(`已导入 ${count} 门课程（模拟数据）`)
+    const result = await importJwTimetable()
+    ElMessage.success(`已导入 ${result.imported} 门课程`)
     courses.value = await calendarApi.fetchCourses()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '导入失败')
@@ -484,13 +485,13 @@ watch(
       <div class="actions">
         <template v-if="userStore.isLoggedIn">
           <el-button type="primary" plain size="small" @click="openCreateEvent()">添加事项</el-button>
-          <el-button plain size="small" @click="importExams">从教务导入考试（模拟）</el-button>
+          <el-button plain size="small" @click="importExams">从教务导入考试</el-button>
           <el-button type="primary" size="small" @click="openCompetitionDialog('user')">提交竞赛</el-button>
           <el-button v-if="canManageCompetition" type="success" size="small" @click="openCompetitionDialog('admin')">
             发布竞赛（管理员）
           </el-button>
           <el-button v-if="showCourse" plain size="small" @click="openCreateCourse">添加课程</el-button>
-          <el-button v-if="showCourse" plain size="small" @click="importCourses">从教务导入课程（模拟）</el-button>
+          <el-button v-if="showCourse" plain size="small" @click="importCourses">从教务导入课程</el-button>
         </template>
         <template v-else>
           <span class="actions__hint">登录后可管理个人事务日程、课程表并提交竞赛</span>
@@ -551,7 +552,7 @@ watch(
           </div>
         </div>
         <template v-if="userStore.isLoggedIn">
-          <p v-if="courses.length === 0" class="empty-tip">暂无课程，点击"添加课程"手动录入，或点击"从教务导入课程（模拟）"。</p>
+          <p v-if="courses.length === 0" class="empty-tip">暂无课程，点击"添加课程"手动录入，或点击"从教务导入课程"。</p>
           <div v-else class="tt-scroll">
             <div class="tt-grid">
               <div class="tt-corner">节次</div>

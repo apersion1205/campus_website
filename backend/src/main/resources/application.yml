@@ -16,6 +16,12 @@ spring:
       max-request-size: 100MB
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    hikari:
+      # 并发只读场景下适当扩大连接池（默认 10 偏小）
+      maximum-pool-size: ${DB_POOL_SIZE:25}
+      minimum-idle: 5
+      connection-timeout: 5000
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
@@ -59,6 +65,15 @@ campus:
   bootstrap:
     # 引导管理员学号：该学号首次通过统一身份认证登录时自动授予 ADMIN 角色（不写入仓库，通过环境变量配置）
     admin-student-no: ${CAMPUS_ADMIN_STUDENT_NO:}
+  jw:
+    # 教务适配层：mock（开发/演示模拟数据）或 zf（正方 V9 真实对接）
+    mode: ${CAMPUS_JW_MODE:mock}
+    zf-base-url: ${CAMPUS_JW_ZF_BASE_URL:https://jwglxxfwpt.hebeu.edu.cn}
+    # 教务会话 Cookie 落库加密密钥（AES-GCM），生产环境务必通过环境变量覆盖
+    session-key: ${CAMPUS_JW_SESSION_KEY:dev-only-jw-session-key-please-change-in-production-0123456789}
+    session-ttl: 30m
+    request-timeout: 10s
+    auto-sync-cron: ${CAMPUS_JW_AUTO_SYNC_CRON:0 0 7 * * *}
   minio:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     access-key: ${MINIO_ACCESS_KEY:minioadmin}

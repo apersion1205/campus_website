@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-**M4 站内信与树洞已完成**（2026-12-26）：M0–M4 均已交付（认证与 RBAC、主页与三模式日历、课程资料库与内容安全、通知公告爬取、站内信私信/附件/STOMP WebSocket 推送/公告群发、树洞匿名社区与后台审核禁言）。真实学校统一身份认证仍待 8:00–20:00 抓包后接入（当前开发环境使用模拟登录）。下一步：M5 教务真实对接、测试、压测与上线部署。
+**M5 教务对接、测试与压测 + M6 文档已完成**（2026-12-26）：M0–M6 研发工作基本完成——认证与 RBAC、主页与三模式日历、课程资料库与内容安全、通知公告爬取、站内信（STOMP WebSocket 实时推送）与公告群发、树洞社区、教务查询（正方 V9 适配层 + Mock，成绩/课表/考试、导入课表与事务日历、每日自动更新）、180 项后端单元测试（核心逻辑行覆盖率 81.6%）、JMeter 压测（200 并发 845 QPS / 0 错误）、生产 Docker/Nginx/备份脚本与全部交付文档。待完成事项：真实学校统一身份认证抓包验证（受 8:00–20:00 开放时间限制）、正方 V9 真实环境联调确认、云服务器购买/域名 ICP 备案/真实证书上线、GitHub Actions 工作流（需 gh workflow scope）。
 
 ## 文档
 
@@ -12,12 +12,20 @@
 |---|---|
 | [需求规格说明书](docs/需求规格说明书.md) | 功能需求、非功能需求、数据设计、接口约定、权限矩阵、验收标准与待确认事项 |
 | [迭代计划](docs/迭代计划.md) | 里程碑、分阶段任务、并行事项与风险提示 |
+| [开发进度](docs/开发进度.md) | 里程碑完成记录、待办与本地运行提示 |
+| [接口文档（OpenAPI）](docs/api/openapi.json) | 导出的 OpenAPI 3.1 文档（117 个接口；开发环境 `/swagger-ui.html` 可交互查看） |
+| [数据库设计说明](docs/数据库设计说明.md) | 表结构、索引、状态机与迁移版本（V1–V11） |
+| [部署运维手册](docs/部署运维手册.md) | 生产 Docker Compose、Nginx HTTPS、备份恢复与故障处理 |
+| [压测报告](docs/压测报告.md) | JMeter 200 并发压测结果、优化前后对比与复现方式（计划：`docs/jmeter/campus-read-load-test.jmx`） |
+| [安全自查](docs/安全自查.md) | 认证授权、越权、XSS、上传、限流、敏感数据与响应头自查清单 |
+| [面试材料](docs/面试材料.md) | 架构图、核心流程时序、技术亮点、演示路径与可改进点 |
 
 原始参考材料：`ds：.docx`、`一些细节 (1).docx`、`网站开发.docx`。
 
 ## 技术栈
 
 - **前端**：Vue 3 + TypeScript + Vite + Pinia + Vue Router + Element Plus + Axios + `@stomp/stompjs`（`frontend/`）
+- **测试与压测**：JUnit 5 + Mockito + JaCoCo、Vitest、Apache JMeter 5.6.3
 - **后端**：JDK 17+、Spring Boot 3.5、Spring Security 6、MyBatis-Plus 3.5、MySQL 8、Redis 7、MinIO、JWT（jjwt 0.13）、Flyway、SpringDoc OpenAPI（`backend/`）
 - **部署**：Docker Compose、Nginx、GitHub Actions
 
@@ -46,7 +54,7 @@ campus_website/
 │   ├── docker-compose.dev.yml # 本地开发基础设施（MySQL / Redis / MinIO）
 │   ├── .env.example
 │   └── db/init.sql
-└── docs/                      # 需求、迭代计划、导出文档
+└── docs/                      # 需求、进度、数据库设计、部署运维、压测报告、安全自查、面试材料、OpenAPI、JMeter 计划
 ```
 
 ## 快速开始
@@ -64,8 +72,9 @@ docker compose -f deploy/docker-compose.dev.yml up -d
 
 ```bash
 cd backend
-mvn spring-boot:run
+CAMPUS_ADMIN_STUDENT_NO=230210207 mvn spring-boot:run
 # 或打包后运行：mvn -DskipTests package && java -jar target/campus-website-backend-0.1.0-SNAPSHOT.jar
+# 教务模式：默认 campus.jw.mode=mock（模拟数据，可在「教务查询」页演示）；真实正方 V9 设置 CAMPUS_JW_MODE=zf
 ```
 
 启动时 Flyway 自动执行 `db/migration` 下的迁移脚本。验证：
@@ -86,7 +95,7 @@ npm run dev        # http://localhost:5173，/api 代理到 localhost:8080
 ### 4. 测试与构建
 
 ```bash
-cd backend && mvn test                 # JUnit 5 单元测试
+cd backend && mvn test                 # JUnit 5 单元测试 + JaCoCo 覆盖率报告 target/site/jacoco/index.html
 cd frontend && npm run test            # Vitest 单元测试
 cd frontend && npm run build           # 类型检查 + 生产构建
 ```
@@ -100,5 +109,5 @@ cd frontend && npm run build           # 类型检查 + 生产构建
 | M2 | 2027-01-25 ~ 02-21 | 主页与日历 | 已完成 |
 | M3 | 2027-02-22 ~ 03-28 | 课程资料库与内容安全 | 已完成 |
 | M4 | 2027-03-29 ~ 04-11 | 站内信与树洞 | 已完成（2026-12-26 提前） |
-| M5 | 2027-04-12 ~ 04-25 | 教务对接、测试与上线 | 未开始 |
-| M6 | 2027-04-26 ~ 04-30 | 收尾与面试准备 | 未开始 |
+| M5 | 2027-04-12 ~ 04-25 | 教务对接、测试与压测、部署产物 | 基本完成（真实 SSO/正方联调与服务器上线待外部条件） |
+| M6 | 2027-04-26 ~ 04-30 | 收尾与面试准备 | 文档基本完成（演示数据/演示脚本随上线补充） |

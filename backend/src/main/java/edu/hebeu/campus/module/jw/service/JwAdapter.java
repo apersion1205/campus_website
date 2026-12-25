@@ -2,18 +2,50 @@ package edu.hebeu.campus.module.jw.service;
 
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
 
 import java.util.List;
 
 /**
- * 教务适配层：隔离具体教务系统（当前为正方 V9）的登录与解析细节。
- * 一期提供 MockJwAdapter（开发/演示）与真实实现（待教务联调后补齐）。
+ * 教务适配层：隔离具体教务系统（Mock 或正方 V9）的登录、会话与解析细节。
+ * <p>
+ * 无学期参数的 fetch* 方法使用当前学期；带 xnm（学年起始年）/ xqm（学期代码 3/12/16）的方法用于按学期查询。
  */
 public interface JwAdapter {
 
-    /** 拉取用户本人的考试/补考安排 */
+    /** 适配器标识：mock / zf-v9 */
+    String code();
+
+    /** 是否需要用户绑定教务账号（真实教务为 true，模拟数据为 false） */
+    boolean requiresBinding();
+
+    /** 指定用户当前是否已绑定且会话有效 */
+    boolean isBound(Long userId);
+
+    /** 绑定教务账号并建立会话（密码仅用于本次登录，不落库） */
+    void bind(Long userId, String username, String password);
+
+    /** 解除绑定（删除/失效会话） */
+    void unbind(Long userId);
+
+    /** 拉取用户本人的考试/补考安排（当前学期） */
     List<JwExam> fetchExams(Long userId);
 
-    /** 拉取用户本人的课程表 */
+    /** 拉取用户本人的课程表（当前学期） */
     List<JwCourse> fetchTimetable(Long userId);
+
+    /** 拉取用户本人的成绩（当前学期） */
+    List<JwGrade> fetchGrades(Long userId);
+
+    default List<JwExam> fetchExams(Long userId, Integer xnm, Integer xqm) {
+        return fetchExams(userId);
+    }
+
+    default List<JwCourse> fetchTimetable(Long userId, Integer xnm, Integer xqm) {
+        return fetchTimetable(userId);
+    }
+
+    default List<JwGrade> fetchGrades(Long userId, Integer xnm, Integer xqm) {
+        return fetchGrades(userId);
+    }
 }

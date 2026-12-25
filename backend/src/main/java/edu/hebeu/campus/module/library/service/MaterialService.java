@@ -73,6 +73,7 @@ public class MaterialService {
     private final SysUserMapper userMapper;
     private final CourseService courseService;
     private final FileStorageService fileStorageService;
+    private final ViewCountService viewCountService;
 
     public MaterialService(MaterialMapper materialMapper,
                            MaterialAttachmentMapper attachmentMapper,
@@ -81,7 +82,8 @@ public class MaterialService {
                            FileObjectMapper fileObjectMapper,
                            SysUserMapper userMapper,
                            CourseService courseService,
-                           FileStorageService fileStorageService) {
+                           FileStorageService fileStorageService,
+                           ViewCountService viewCountService) {
         this.materialMapper = materialMapper;
         this.attachmentMapper = attachmentMapper;
         this.ratingMapper = ratingMapper;
@@ -90,6 +92,7 @@ public class MaterialService {
         this.userMapper = userMapper;
         this.courseService = courseService;
         this.fileStorageService = fileStorageService;
+        this.viewCountService = viewCountService;
     }
 
     // ---------- 上传 / 编辑 / 我的上传 ----------
@@ -192,9 +195,8 @@ public class MaterialService {
         if (material == null || (!STATUS_APPROVED.equals(material.getStatus()) && !allowUnpublished)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资料不存在或尚未通过审核");
         }
-        materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
-                .eq(Material::getId, id)
-                .setSql("view_count = view_count + 1"));
+        // 浏览计数先写 Redis，由 ViewCountService 定时批量回写，避免热点行 UPDATE 争用
+        long pendingViews = viewCountService.increment(id);
 
         List<MaterialAttachment> attachments = attachmentMapper.selectList(Wrappers.<MaterialAttachment>lambdaQuery()
                 .eq(MaterialAttachment::getMaterialId, id)
@@ -235,7 +237,8 @@ public class MaterialService {
         return new MaterialDetail(material.getId(), material.getTitle(), material.getContentMd(), material.getCategory(),
                 material.getCourseId(), courseName, material.getUploaderId(), uploaderNickname, material.getStatus(),
                 material.getRatingAvg(), material.getRatingCount(), material.getCommentCount(),
-                (material.getViewCount() == null ? 0 : material.getViewCount()) + 1, myRating, attachmentViews, commentViews,
+                (material.getViewCount() == null ? 0 : material.getViewCount()) + (int) Math.max(pendingViews, 0L),
+                myRating, attachmentViews, commentViews,
                 material.getCreatedAt(), material.getUpdatedAt());
     }
 
@@ -268,8 +271,8 @@ public class MaterialService {
         BigDecimal avg = count == 0 ? BigDecimal.ZERO : sum.divide(BigDecimal.valueOf(count), 2, RoundingMode.HALF_UP);
         materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
                 .eq(Material::getId, materialId)
-                .set(Material::getRatingAvg, avg)
-                .set(Material::getRatingCount, count));
+                .setSql("rating_avg = {0}", avg)
+                .setSql("rating_count = {0}", count));
     }
 
     // ---------- 管理端审核 ----------

@@ -21,4 +21,9 @@ public final class JwDtos {
                            Integer startSection, Integer endSection, Integer startWeek, Integer endWeek,
                            String weekType, BigDecimal credit, String assessmentType, Integer hours) {
     }
+
+    /** 教务侧的成绩条目（按学期展示） */
+    public record JwGrade(String jwId, String courseName, BigDecimal credit, String score, String gpa,
+                          String termName, String courseType) {
+    }
 }

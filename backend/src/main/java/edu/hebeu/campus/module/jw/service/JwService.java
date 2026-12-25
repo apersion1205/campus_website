@@ -1,0 +1,192 @@
+package edu.hebeu.campus.module.jw.service;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import edu.hebeu.campus.common.api.ErrorCode;
+import edu.hebeu.campus.common.exception.BusinessException;
+import edu.hebeu.campus.config.JwProperties;
+import edu.hebeu.campus.module.calendar.service.CalendarEventService;
+import edu.hebeu.campus.module.calendar.service.CourseScheduleService;
+import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwStatus;
+import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwTerm;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.entity.JwSession;
+import edu.hebeu.campus.module.jw.mapper.JwSessionMapper;
+import edu.hebeu.campus.module.system.entity.SysUser;
+import edu.hebeu.campus.module.system.mapper.SysUserMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 教务查询服务：统一封装成绩/课表/考试查询、账号绑定、自动更新开关与导入课表/事务日历。
+ */
+@Service
+public class JwService {
+
+    private static final Logger log = LoggerFactory.getLogger(JwService.class);
+
+    private final JwAdapter adapter;
+    private final JwProperties properties;
+    private final JwSessionMapper sessionMapper;
+    private final SysUserMapper userMapper;
+    private final CalendarEventService calendarEventService;
+    private final CourseScheduleService courseScheduleService;
+
+    public JwService(JwAdapter adapter,
+                     JwProperties properties,
+                     JwSessionMapper sessionMapper,
+                     SysUserMapper userMapper,
+                     CalendarEventService calendarEventService,
+                     CourseScheduleService courseScheduleService) {
+        this.adapter = adapter;
+        this.properties = properties;
+        this.sessionMapper = sessionMapper;
+        this.userMapper = userMapper;
+        this.calendarEventService = calendarEventService;
+        this.courseScheduleService = courseScheduleService;
+    }
+
+    /**
+     * 当前学年学期：8 月—次年 1 月为第一学期（xqm=3），其余为第二学期（xqm=12）。
+     */
+    public static int[] currentTerm(LocalDate date) {
+        int year = date.getYear();
+        int month = date.getMonthValue();
+        if (month >= 8) {
+            return new int[]{year, 3};
+        }
+        if (month == 1) {
+            return new int[]{year - 1, 3};
+        }
+        return new int[]{year - 1, 12};
+    }
+
+    public JwTerm currentTerm() {
+        int[] term = currentTerm(LocalDate.now());
+        return new JwTerm(term[0], term[1], ZfV9Parser.termName(term[0], term[1]));
+    }
+
+    public JwStatus status(Long userId) {
+        JwSession session = findSession(userId);
+        boolean bound = adapter.isBound(userId);
+        boolean autoSync = session != null && session.getAutoSync() != null && session.getAutoSync() == 1;
+        return new JwStatus(properties.isZfMode() ? "zf" : "mock", adapter.code(), adapter.requiresBinding(), bound,
+                autoSync, session == null ? null : session.getLastSyncAt(),
+                session == null ? null : session.getExpireAt(), currentTerm());
+    }
+
+    public void bind(Long userId, String username, String password) {
+        if (!adapter.requiresBinding()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前为模拟教务模式，无需绑定教务账号");
+        }
+        String account = username == null ? "" : username.trim();
+        if (account.isEmpty()) {
+            SysUser user = userMapper.selectById(userId);
+            account = user == null || user.getStudentNo() == null ? "" : user.getStudentNo();
+        }
+        if (account.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "缺少教务账号（当前账号未绑定学号），请手动填写");
+        }
+        adapter.bind(userId, account, password);
+    }
+
+    public void unbind(Long userId) {
+        adapter.unbind(userId);
+    }
+
+    public JwStatus setAutoSync(Long userId, boolean enabled) {
+        if (adapter.requiresBinding() && !adapter.isBound(userId)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请先绑定教务账号后再开启自动更新");
+        }
+        JwSession session = findSession(userId);
+        if (session == null) {
+            session = new JwSession();
+            session.setUserId(userId);
+            session.setAdapter(adapter.code());
+            session.setAutoSync(enabled ? 1 : 0);
+            sessionMapper.insert(session);
+        } else {
+            session.setAutoSync(enabled ? 1 : 0);
+            sessionMapper.updateById(session);
+        }
+        return status(userId);
+    }
+
+    public List<JwGrade> grades(Long userId, Integer xnm, Integer xqm) {
+        checkTerm(xnm, xqm);
+        return xnm == null ? adapter.fetchGrades(userId) : adapter.fetchGrades(userId, xnm, xqm);
+    }
+
+    public List<JwCourse> timetable(Long userId, Integer xnm, Integer xqm) {
+        checkTerm(xnm, xqm);
+        return xnm == null ? adapter.fetchTimetable(userId) : adapter.fetchTimetable(userId, xnm, xqm);
+    }
+
+    public List<JwExam> exams(Long userId, Integer xnm, Integer xqm) {
+        checkTerm(xnm, xqm);
+        return xnm == null ? adapter.fetchExams(userId) : adapter.fetchExams(userId, xnm, xqm);
+    }
+
+    public int importExams(Long userId) {
+        int imported = calendarEventService.importExams(userId);
+        touchLastSync(userId);
+        return imported;
+    }
+
+    public int importTimetable(Long userId) {
+        int imported = courseScheduleService.importCourses(userId);
+        touchLastSync(userId);
+        return imported;
+    }
+
+    /**
+     * 定时任务调用：为开启自动更新的用户同步考试安排，单个用户失败不影响其他用户。
+     */
+    public int autoSyncAll() {
+        List<JwSession> sessions = sessionMapper.selectList(Wrappers.<JwSession>lambdaQuery()
+                .eq(JwSession::getAdapter, adapter.code())
+                .eq(JwSession::getAutoSync, 1));
+        int synced = 0;
+        for (JwSession session : sessions) {
+            try {
+                importExams(session.getUserId());
+                synced++;
+            } catch (Exception ex) {
+                log.warn("教务考试自动同步失败 userId={}: {}", session.getUserId(), ex.getMessage());
+            }
+        }
+        return synced;
+    }
+
+    private void checkTerm(Integer xnm, Integer xqm) {
+        if (xnm == null && xqm == null) {
+            return;
+        }
+        if (xnm == null || xqm == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学年与学期参数需同时提供");
+        }
+        if (xnm < 2000 || xnm > 2100 || (xqm != 3 && xqm != 12 && xqm != 16)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "学年学期参数不合法");
+        }
+    }
+
+    private void touchLastSync(Long userId) {
+        JwSession session = findSession(userId);
+        if (session != null) {
+            session.setLastSyncAt(LocalDateTime.now());
+            sessionMapper.updateById(session);
+        }
+    }
+
+    private JwSession findSession(Long userId) {
+        return sessionMapper.selectOne(Wrappers.<JwSession>lambdaQuery()
+                .eq(JwSession::getUserId, userId)
+                .eq(JwSession::getAdapter, adapter.code()));
+    }
+}
