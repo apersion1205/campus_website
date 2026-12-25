@@ -1,0 +1,53 @@
+# ---------- 通用 ----------
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+~$*.docx
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# ---------- 环境变量与密钥（禁止入库） ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+application-local.yml
+application-local.properties
+application-prod.yml
+application-prod.properties
+
+# ---------- Java / Maven ----------
+target/
+build/
+out/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+
+# ---------- Node / 前端 ----------
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.local
+pnpm-debug.log*
+npm-debug.log*
+yarn-error.log*
+
+# ---------- Python ----------
+__pycache__/
+*.pyc
+.venv/
+
+# ---------- 本地运行数据 ----------
+data/
+uploads/
+logs/
