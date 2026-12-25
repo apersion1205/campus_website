@@ -8,6 +8,8 @@ const route = useRoute()
 const userStore = useUserStore()
 
 const allMenus = [
+  { name: 'admin-dashboard', label: '仪表盘', permission: 'dashboard:view' },
+  { name: 'admin-users', label: '用户管理', permission: 'user:manage' },
   { name: 'admin-holidays', label: '校历管理', permission: 'calendar:holiday:manage' },
   { name: 'admin-competitions', label: '竞赛管理', permission: 'competition:manage' },
   { name: 'admin-competition-applications', label: '竞赛申请审核', permission: 'competition:review' },
@@ -15,6 +17,7 @@ const allMenus = [
   { name: 'admin-notices', label: '通知与平台', permission: 'notice:manage' },
   { name: 'admin-announcements', label: '公告群发', permission: 'announcement:publish' },
   { name: 'admin-holes', label: '树洞管理', permission: 'hole:moderate' },
+  { name: 'admin-operation-logs', label: '操作日志', permission: 'operation-log:view' },
   { name: 'admin-services', label: '服务入口管理', permission: 'service:manage' },
 ]
 

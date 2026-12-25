@@ -14,6 +14,7 @@ public class TokenStore {
 
     private static final String REFRESH_KEY_PREFIX = "auth:refresh:";
     private static final String BLACKLIST_KEY_PREFIX = "auth:blacklist:";
+    private static final String DISABLED_KEY_PREFIX = "auth:disabled:";
 
     private final StringRedisTemplate redis;
 
@@ -46,5 +47,22 @@ public class TokenStore {
             return false;
         }
         return Boolean.TRUE.equals(redis.hasKey(BLACKLIST_KEY_PREFIX + jti));
+    }
+
+    /** 账号被管理员禁用：标记后已签发的 Access Token 立即失效 */
+    public void disableUser(Long userId) {
+        if (userId != null) {
+            redis.opsForValue().set(DISABLED_KEY_PREFIX + userId, "1");
+        }
+    }
+
+    public void enableUser(Long userId) {
+        if (userId != null) {
+            redis.delete(DISABLED_KEY_PREFIX + userId);
+        }
+    }
+
+    public boolean isUserDisabled(Long userId) {
+        return userId != null && Boolean.TRUE.equals(redis.hasKey(DISABLED_KEY_PREFIX + userId));
     }
 }

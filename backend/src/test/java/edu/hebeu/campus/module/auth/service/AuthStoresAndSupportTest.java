@@ -235,6 +235,47 @@ class AuthStoresAndSupportTest {
         verify(jwService).autoSyncAll();
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void tokenStoreDisabledUserFlag() {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        when(redis.opsForValue()).thenReturn(ops);
+        TokenStore store = new TokenStore(redis);
+
+        store.disableUser(7L);
+        verify(ops).set("auth:disabled:7", "1");
+        when(redis.hasKey("auth:disabled:7")).thenReturn(true);
+        assertTrue(store.isUserDisabled(7L));
+
+        store.enableUser(7L);
+        verify(redis).delete("auth:disabled:7");
+        assertFalse(store.isUserDisabled(null));
+        store.disableUser(null);
+        store.enableUser(null);
+    }
+
+    @Test
+    void jwtFilterRejectsTokenOfDisabledUser() throws Exception {
+        JwtService jwtService = mock(JwtService.class);
+        TokenStore tokenStore = mock(TokenStore.class);
+        Claims claims = mock(Claims.class);
+        when(claims.getId()).thenReturn("jti-d");
+        when(claims.getSubject()).thenReturn("7");
+        when(claims.get(JwtService.CLAIM_TYPE, String.class)).thenReturn(JwtService.TYPE_ACCESS);
+        when(jwtService.parse("token")).thenReturn(claims);
+        when(tokenStore.isBlacklisted("jti-d")).thenReturn(false);
+        when(tokenStore.isUserDisabled(7L)).thenReturn(true);
+        JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtService, tokenStore);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer token");
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        assertNotNull(request.getAttribute("jwt.error"));
+    }
+
     // ---------- MockJwAdapter ----------
 
     @Test

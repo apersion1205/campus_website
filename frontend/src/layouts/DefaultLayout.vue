@@ -19,7 +19,7 @@ const baseNavItems: NavItem[] = [
   { label: '课程资料库', to: '/library' },
   { label: '站内信', to: '/messages' },
   { label: '树洞', to: '/holes' },
-  { label: '反馈', disabled: true },
+  { label: '反馈', to: '/feedback' },
 ]
 
 const route = useRoute()

@@ -48,6 +48,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 boolean isAccessToken = JwtService.TYPE_ACCESS.equals(claims.get(JwtService.CLAIM_TYPE, String.class));
                 if (isAccessToken && !tokenStore.isBlacklisted(claims.getId())) {
                     Long userId = Long.valueOf(claims.getSubject());
+                    if (tokenStore.isUserDisabled(userId)) {
+                        // 账号被管理员禁用后，已签发令牌立即失效
+                        throw new IllegalArgumentException("账号已被禁用");
+                    }
                     List<String> roles = toStringList(claims.get(JwtService.CLAIM_ROLES));
                     List<String> permissions = toStringList(claims.get(JwtService.CLAIM_PERMISSIONS));
                     LoginUser principal = new LoginUser(userId, roles, permissions);

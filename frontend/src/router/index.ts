@@ -77,6 +77,12 @@ const router = createRouter({
           component: () => import('@/views/HolesView.vue'),
           meta: { title: '树洞' },
         },
+        {
+          path: 'feedback',
+          name: 'feedback',
+          component: () => import('@/views/FeedbackView.vue'),
+          meta: { title: '反馈与举报' },
+        },
       ],
     },
     {
@@ -87,7 +93,19 @@ const router = createRouter({
           path: '',
           component: () => import('@/layouts/AdminLayout.vue'),
           children: [
-            { path: '', redirect: '/admin/holidays' },
+            { path: '', redirect: '/admin/dashboard' },
+            {
+              path: 'dashboard',
+              name: 'admin-dashboard',
+              component: () => import('@/views/admin/AdminDashboardView.vue'),
+              meta: { title: '仪表盘', requiresAuth: true, permission: 'dashboard:view' },
+            },
+            {
+              path: 'users',
+              name: 'admin-users',
+              component: () => import('@/views/admin/AdminUsersView.vue'),
+              meta: { title: '用户管理', requiresAuth: true, permission: 'user:manage' },
+            },
             {
               path: 'holidays',
               name: 'admin-holidays',
@@ -129,6 +147,12 @@ const router = createRouter({
               name: 'admin-holes',
               component: () => import('@/views/admin/AdminHolesView.vue'),
               meta: { title: '树洞管理', requiresAuth: true, permission: 'hole:moderate' },
+            },
+            {
+              path: 'operation-logs',
+              name: 'admin-operation-logs',
+              component: () => import('@/views/admin/AdminOperationLogsView.vue'),
+              meta: { title: '操作日志', requiresAuth: true, permission: 'operation-log:view' },
             },
             {
               path: 'services',
