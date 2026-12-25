@@ -1,0 +1,58 @@
+:root {
+  --campus-primary: #1f5eff;
+  --campus-primary-dark: #1546c9;
+  --campus-primary-soft: #eaf0ff;
+  --campus-bg: #f5f7fb;
+  --campus-surface: #ffffff;
+  --campus-text: #1f2430;
+  --campus-text-secondary: #5b6475;
+  --campus-border: #e4e8f0;
+  --campus-radius: 12px;
+  --campus-header-height: 60px;
+  --campus-max-width: 1200px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family:
+    'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Noto Sans SC', system-ui, -apple-system,
+    'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--campus-text);
+  background: var(--campus-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+.container {
+  width: min(100% - 32px, var(--campus-max-width));
+  margin: 0 auto;
+}
+
+@media (max-width: 767px) {
+  .container {
+    width: min(100% - 24px, var(--campus-max-width));
+  }
+}
