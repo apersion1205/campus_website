@@ -1,43 +1,55 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 
-import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from '@/api/http'
+import { exchangeLoginCode, fetchMe, logoutApi, type UserMe } from '@/api/auth'
+import { clearTokens, getAccessToken, saveTokens } from '@/api/http'
 
-export interface UserInfo {
-  id: string
-  nickname: string
-  avatarUrl?: string
-  roles: string[]
-  permissions: string[]
-}
-
-/**
- * 用户登录态占位实现：M1 里程碑接入统一身份认证后补齐 /auth/me、刷新令牌等逻辑。
- */
 export const useUserStore = defineStore('user', () => {
-  const token = ref<string | null>(localStorage.getItem(ACCESS_TOKEN_KEY))
-  const user = ref<UserInfo | null>(null)
+  const accessToken = ref<string | null>(getAccessToken())
+  const user = ref<UserMe | null>(null)
 
-  const isLoggedIn = computed(() => Boolean(token.value))
+  const isLoggedIn = computed(() => Boolean(accessToken.value))
+  const roles = computed(() => user.value?.roles ?? [])
+  const permissions = computed(() => user.value?.permissions ?? [])
 
-  function setTokens(accessToken: string, refreshToken?: string) {
-    token.value = accessToken
-    localStorage.setItem(ACCESS_TOKEN_KEY, accessToken)
-    if (refreshToken) {
-      localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken)
+  function hasRole(code: string): boolean {
+    return roles.value.includes(code)
+  }
+
+  function hasPermission(code: string): boolean {
+    return permissions.value.includes(code)
+  }
+
+  /** 使用一次性登录码换取令牌并加载用户信息 */
+  async function loginWithCode(code: string): Promise<UserMe> {
+    const tokens = await exchangeLoginCode(code)
+    saveTokens(tokens.accessToken, tokens.refreshToken)
+    accessToken.value = tokens.accessToken
+    return (await loadMe()) as UserMe
+  }
+
+  async function loadMe(): Promise<UserMe | null> {
+    accessToken.value = getAccessToken()
+    if (!accessToken.value) {
+      user.value = null
+      return null
     }
+    user.value = await fetchMe()
+    return user.value
   }
 
-  function setUser(info: UserInfo | null) {
-    user.value = info
-  }
-
-  function logout() {
-    token.value = null
+  async function logout(): Promise<void> {
+    try {
+      if (getAccessToken()) {
+        await logoutApi()
+      }
+    } catch {
+      // 登出接口异常时仍清理本地令牌
+    }
+    clearTokens()
+    accessToken.value = null
     user.value = null
-    localStorage.removeItem(ACCESS_TOKEN_KEY)
-    localStorage.removeItem(REFRESH_TOKEN_KEY)
   }
 
-  return { token, user, isLoggedIn, setTokens, setUser, logout }
+  return { accessToken, user, isLoggedIn, roles, permissions, hasRole, hasPermission, loginWithCode, loadMe, logout }
 })

@@ -55,7 +55,9 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/v1/auth/**", "/api/v1/public/**").permitAll()
+                        // 仅开放换取/刷新令牌与统一身份认证入口；/auth/me、/auth/logout 需要登录态
+                        .requestMatchers("/api/v1/auth/token", "/api/v1/auth/refresh", "/api/v1/auth/sso/**").permitAll()
+                        .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll()

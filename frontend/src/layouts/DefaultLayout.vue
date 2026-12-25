@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useUserStore } from '@/stores/user'
@@ -37,9 +37,19 @@ function goLogin() {
 }
 
 function handleLogout() {
-  userStore.logout()
-  router.push({ name: 'home' })
+  void (async () => {
+    await userStore.logout()
+    router.push({ name: 'home' })
+  })()
 }
+
+onMounted(() => {
+  if (userStore.isLoggedIn && !userStore.user) {
+    void userStore.loadMe().catch(() => {
+      // 令牌失效时由 http 拦截器统一处理
+    })
+  }
+})
 </script>
 
 <template>

@@ -60,7 +60,7 @@ docker compose -f deploy/docker-compose.dev.yml up -d
 
 启动三个容器：MySQL 8（`localhost:3306`，库 `campus_website`，用户 `campus / campus_dev_pw`）、Redis 7（`localhost:6379`）、MinIO（API `localhost:9000`，控制台 `localhost:9001`，`minioadmin / minioadmin123`）。
 
-### 2. 启动后端（JDK 17+，如 JDK 22 亦可）
+### 2. 启动后端（JDK 17）
 
 ```bash
 cd backend

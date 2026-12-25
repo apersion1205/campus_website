@@ -1,5 +1,6 @@
 package edu.hebeu.campus.security;
 
+import edu.hebeu.campus.module.auth.service.TokenStore;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -19,8 +20,8 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * 解析 Authorization: Bearer &lt;token&gt;，校验通过后写入 SecurityContext；无效令牌不在此处拒绝，
- * 由 Spring Security 对受保护接口统一返回 401。
+ * 解析 Authorization: Bearer &lt;token&gt;，校验签名、类型与黑名单后写入 SecurityContext；
+ * 无效令牌不在此处拒绝，由 Spring Security 对受保护接口统一返回 401。
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -28,9 +29,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final JwtService jwtService;
+    private final TokenStore tokenStore;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, TokenStore tokenStore) {
         this.jwtService = jwtService;
+        this.tokenStore = tokenStore;
     }
 
     @Override
@@ -42,7 +45,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER_PREFIX.length()).trim();
             try {
                 Claims claims = jwtService.parse(token);
-                if (JwtService.TYPE_ACCESS.equals(claims.get(JwtService.CLAIM_TYPE, String.class))) {
+                boolean isAccessToken = JwtService.TYPE_ACCESS.equals(claims.get(JwtService.CLAIM_TYPE, String.class));
+                if (isAccessToken && !tokenStore.isBlacklisted(claims.getId())) {
                     Long userId = Long.valueOf(claims.getSubject());
                     List<String> roles = toStringList(claims.get(JwtService.CLAIM_ROLES));
                     List<String> permissions = toStringList(claims.get(JwtService.CLAIM_PERMISSIONS));

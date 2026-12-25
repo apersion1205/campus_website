@@ -2,7 +2,7 @@
 import { ElMessage } from 'element-plus'
 
 function startSsoLogin() {
-  ElMessage.info('统一身份认证将在 M1 里程碑接入，当前为 M0 骨架页面')
+  ElMessage.info('统一身份认证真实对接进行中，接口就绪后将跳转学校认证页面')
 }
 </script>
 

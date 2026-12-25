@@ -1,6 +1,5 @@
 package edu.hebeu.campus.config;
 
-import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
@@ -14,8 +13,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * 统一序列化约定：LocalDateTime 使用 yyyy-MM-dd HH:mm:ss，LocalDate 使用 ISO 日期，
- * Long 序列化为字符串以避免前端精度丢失。
+ * 统一序列化约定：LocalDateTime 使用 yyyy-MM-dd HH:mm:ss，LocalDate 使用 ISO 日期。
  */
 @Configuration
 public class JacksonConfig {
@@ -29,8 +27,6 @@ public class JacksonConfig {
                 .serializerByType(LocalDateTime.class, new LocalDateTimeSerializer(DATE_TIME))
                 .deserializerByType(LocalDateTime.class, new LocalDateTimeDeserializer(DATE_TIME))
                 .serializerByType(LocalDate.class, new LocalDateSerializer(DATE))
-                .deserializerByType(LocalDate.class, new LocalDateDeserializer(DATE))
-                .serializerByType(Long.class, ToStringSerializer.instance)
-                .serializerByType(Long.TYPE, ToStringSerializer.instance);
+                .deserializerByType(LocalDate.class, new LocalDateDeserializer(DATE));
     }
 }
