@@ -47,6 +47,18 @@ const router = createRouter({
           component: () => import('@/views/MaterialDetailView.vue'),
           meta: { title: '资料详情' },
         },
+        {
+          path: 'library/platforms',
+          name: 'platforms',
+          component: () => import('@/views/PlatformsView.vue'),
+          meta: { title: '学习平台' },
+        },
+        {
+          path: 'library/notices',
+          name: 'notices',
+          component: () => import('@/views/NoticesView.vue'),
+          meta: { title: '通知公告' },
+        },
       ],
     },
     {
@@ -81,6 +93,12 @@ const router = createRouter({
               name: 'admin-library',
               component: () => import('@/views/admin/AdminLibraryView.vue'),
               meta: { title: '资料库管理', requiresAuth: true, permission: 'material:review' },
+            },
+            {
+              path: 'notices',
+              name: 'admin-notices',
+              component: () => import('@/views/admin/AdminNoticesView.vue'),
+              meta: { title: '通知与平台', requiresAuth: true, permission: 'notice:manage' },
             },
             {
               path: 'services',

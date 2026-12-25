@@ -139,6 +139,10 @@ watch(tab, (value) => {
       <header class="page-head">
         <h1>课程资料库</h1>
         <p>沉淀计算机相关课程的学习资料与笔记，支持 Markdown 与附件；资源分享可全文检索标题与正文。</p>
+        <div class="sub-links">
+          <router-link :to="{ name: 'platforms' }" class="sub-link">学习平台 ›</router-link>
+          <router-link :to="{ name: 'notices' }" class="sub-link">通知公告 ›</router-link>
+        </div>
       </header>
 
       <el-tabs v-model="tab" @tab-change="onTabChange">
@@ -393,5 +397,16 @@ watch(tab, (value) => {
   .course-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.sub-links {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.sub-link {
+  color: var(--campus-primary);
 }
 </style>
