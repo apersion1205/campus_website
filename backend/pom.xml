@@ -104,6 +104,19 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- 对象存储 -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.6.0</version>
+        </dependency>
+        <!-- MinIO 8.6 传递依赖的 okhttp 5.x 在多平台包拆分后缺少编译期类，显式固定为 4.12.0 -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+            <version>4.12.0</version>
+        </dependency>
+
         <!-- 工具 -->
         <dependency>
             <groupId>org.projectlombok</groupId>

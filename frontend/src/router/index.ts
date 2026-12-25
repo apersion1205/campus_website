@@ -29,6 +29,24 @@ const router = createRouter({
           component: () => import('@/views/CalendarView.vue'),
           meta: { title: '日历' },
         },
+        {
+          path: 'library',
+          name: 'library',
+          component: () => import('@/views/LibraryView.vue'),
+          meta: { title: '课程资料库' },
+        },
+        {
+          path: 'library/courses/:id',
+          name: 'course-detail',
+          component: () => import('@/views/CourseDetailView.vue'),
+          meta: { title: '课程详情' },
+        },
+        {
+          path: 'library/materials/:id',
+          name: 'material-detail',
+          component: () => import('@/views/MaterialDetailView.vue'),
+          meta: { title: '资料详情' },
+        },
       ],
     },
     {
@@ -57,6 +75,12 @@ const router = createRouter({
               name: 'admin-competition-applications',
               component: () => import('@/views/admin/AdminApplicationsView.vue'),
               meta: { title: '竞赛申请审核', requiresAuth: true, permission: 'competition:review' },
+            },
+            {
+              path: 'library',
+              name: 'admin-library',
+              component: () => import('@/views/admin/AdminLibraryView.vue'),
+              meta: { title: '资料库管理', requiresAuth: true, permission: 'material:review' },
             },
             {
               path: 'services',

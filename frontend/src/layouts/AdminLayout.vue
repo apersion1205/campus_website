@@ -11,6 +11,7 @@ const allMenus = [
   { name: 'admin-holidays', label: '校历管理', permission: 'calendar:holiday:manage' },
   { name: 'admin-competitions', label: '竞赛管理', permission: 'competition:manage' },
   { name: 'admin-competition-applications', label: '竞赛申请审核', permission: 'competition:review' },
+  { name: 'admin-library', label: '资料库管理', permission: 'material:review' },
   { name: 'admin-services', label: '服务入口管理', permission: 'service:manage' },
 ]
 

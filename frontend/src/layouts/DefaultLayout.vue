@@ -13,7 +13,7 @@ interface NavItem {
 const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
   { label: '日历', to: '/calendar' },
-  { label: '课程资料库', disabled: true },
+  { label: '课程资料库', to: '/library' },
   { label: '站内信', disabled: true },
   { label: '树洞', disabled: true },
   { label: '反馈', disabled: true },
