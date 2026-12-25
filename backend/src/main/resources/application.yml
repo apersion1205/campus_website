@@ -53,6 +53,9 @@ campus:
     issuer: campus-website
   cors:
     allowed-origins: ${CAMPUS_CORS_ORIGINS:http://localhost:5173}
+  sso:
+    # 开发/演示环境模拟登录开关：仅 dev 默认开启，生产环境保持 false
+    mock-enabled: ${CAMPUS_SSO_MOCK:false}
   bootstrap:
     # 引导管理员学号：该学号首次通过统一身份认证登录时自动授予 ADMIN 角色（不写入仓库，通过环境变量配置）
     admin-student-no: ${CAMPUS_ADMIN_STUDENT_NO:}

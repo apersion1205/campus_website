@@ -33,3 +33,17 @@ export function logoutApi(): Promise<void> {
 export function fetchMe(): Promise<UserMe> {
   return get<UserMe>('/auth/me')
 }
+
+export interface SsoConfig {
+  mockEnabled: boolean
+}
+
+/** 当前环境是否开放模拟登录入口（仅开发/演示环境） */
+export function fetchSsoConfig(): Promise<SsoConfig> {
+  return get<SsoConfig>('/auth/sso/config')
+}
+
+/** 模拟统一身份认证登录：按学号自动建号并返回一次性登录码（仅开发/演示环境） */
+export function mockLogin(studentNo: string, realName?: string): Promise<{ code: string }> {
+  return post<{ code: string }>('/auth/sso/mock-login', { studentNo, realName })
+}

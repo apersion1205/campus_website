@@ -1,8 +1,50 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+
+import { fetchSsoConfig, mockLogin } from '@/api/auth'
+
+const route = useRoute()
+const router = useRouter()
+
+const mockEnabled = ref(false)
+const studentNo = ref('')
+const submitting = ref(false)
+
+onMounted(async () => {
+  try {
+    mockEnabled.value = (await fetchSsoConfig()).mockEnabled
+  } catch {
+    mockEnabled.value = false
+  }
+})
 
 function startSsoLogin() {
   ElMessage.info('统一身份认证真实对接进行中，接口就绪后将跳转学校认证页面')
+}
+
+function resolveRedirect(): string {
+  return typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
+    ? route.query.redirect
+    : '/'
+}
+
+async function handleMockLogin() {
+  const no = studentNo.value.trim()
+  if (!/^\d{6,12}$/.test(no)) {
+    ElMessage.warning('请输入 6-12 位数字学号')
+    return
+  }
+  submitting.value = true
+  try {
+    const { code } = await mockLogin(no)
+    await router.push({ name: 'auth-callback', query: { code, redirect: resolveRedirect() } })
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '模拟登录失败')
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
 
@@ -18,6 +60,23 @@ function startSsoLogin() {
         统一身份认证登录
       </el-button>
       <p class="login-card__hint">认证将跳转至学校官方页面，本站不会接触你的学校密码。</p>
+
+      <template v-if="mockEnabled">
+        <el-divider>开发环境 · 模拟登录</el-divider>
+        <p class="login-card__mock-tip">
+          无需学校认证：输入任意 6-12 位数字学号即可自动建号登录；与管理员引导学号一致的学号将获得管理员角色。
+        </p>
+        <div class="login-card__mock-form">
+          <el-input
+            v-model="studentNo"
+            placeholder="输入学号，如 230210207"
+            maxlength="12"
+            clearable
+            @keyup.enter="handleMockLogin"
+          />
+          <el-button type="success" :loading="submitting" @click="handleMockLogin">模拟登录</el-button>
+        </div>
+      </template>
     </el-card>
   </div>
 </template>
@@ -52,5 +111,16 @@ function startSsoLogin() {
   color: var(--campus-text-secondary);
   font-size: 12px;
   text-align: center;
+}
+
+.login-card__mock-tip {
+  margin: 0 0 12px;
+  color: var(--campus-text-secondary);
+  font-size: 13px;
+}
+
+.login-card__mock-form {
+  display: flex;
+  gap: 8px;
 }
 </style>
