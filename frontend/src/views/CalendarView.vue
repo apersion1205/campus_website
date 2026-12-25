@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
+import { adminCreateCompetition } from '@/api/admin'
 import * as calendarApi from '@/api/calendar'
 import type {
   CompetitionType,
@@ -403,7 +404,7 @@ async function submitCompetition() {
       description: form.description || undefined,
     }
     if (competitionDialog.mode === 'admin') {
-      await calendarApi.adminCreateCompetition(payload)
+      await adminCreateCompetition(payload)
       ElMessage.success('竞赛已发布')
       await loadMonth()
     } else {

@@ -1,6 +1,7 @@
 package edu.hebeu.campus.module.calendar.controller;
 
 import edu.hebeu.campus.common.api.Result;
+import edu.hebeu.campus.module.calendar.dto.CalendarDtos;
 import edu.hebeu.campus.module.calendar.dto.CalendarDtos.ApplicationView;
 import edu.hebeu.campus.module.calendar.dto.CalendarDtos.CompetitionRequest;
 import edu.hebeu.campus.module.calendar.dto.CalendarDtos.CompetitionTypeRequest;
@@ -69,6 +70,13 @@ public class AdminCompetitionController {
     }
 
     // ---------- 竞赛 ----------
+
+    @PreAuthorize("hasAuthority('competition:manage')")
+    @Operation(summary = "全部竞赛（含已下架，管理端）")
+    @GetMapping("/competitions")
+    public Result<List<CalendarDtos.CompetitionView>> listAll() {
+        return Result.ok(competitionService.listAll());
+    }
 
     @PreAuthorize("hasAuthority('competition:manage')")
     @Operation(summary = "发布竞赛")

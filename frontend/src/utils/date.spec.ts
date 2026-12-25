@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { hmOf, monthGrid, monthQueryRange, toDateString } from './date'
+import { expandDateRange, hmOf, monthGrid, monthQueryRange, toDateString } from './date'
 
 describe('date utils', () => {
   it('formats local date as yyyy-MM-dd', () => {
@@ -28,5 +28,10 @@ describe('date utils', () => {
 
   it('extracts hour and minute from datetime string', () => {
     expect(hmOf('2026-12-28 09:05:00')).toBe('09:05')
+  })
+
+  it('expands an inclusive date range', () => {
+    expect(expandDateRange('2027-01-01', '2027-01-03')).toEqual(['2027-01-01', '2027-01-02', '2027-01-03'])
+    expect(expandDateRange('2027-01-03', '2027-01-01')).toEqual([])
   })
 })

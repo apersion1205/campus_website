@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { getAccessToken } from '@/api/http'
 import DefaultLayout from '@/layouts/DefaultLayout.vue'
+import { useUserStore } from '@/stores/user'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -31,6 +32,43 @@ const router = createRouter({
       ],
     },
     {
+      path: '/admin',
+      component: DefaultLayout,
+      children: [
+        {
+          path: '',
+          component: () => import('@/layouts/AdminLayout.vue'),
+          children: [
+            { path: '', redirect: '/admin/holidays' },
+            {
+              path: 'holidays',
+              name: 'admin-holidays',
+              component: () => import('@/views/admin/AdminHolidaysView.vue'),
+              meta: { title: '校历管理', requiresAuth: true, permission: 'calendar:holiday:manage' },
+            },
+            {
+              path: 'competitions',
+              name: 'admin-competitions',
+              component: () => import('@/views/admin/AdminCompetitionsView.vue'),
+              meta: { title: '竞赛管理', requiresAuth: true, permission: 'competition:manage' },
+            },
+            {
+              path: 'competition-applications',
+              name: 'admin-competition-applications',
+              component: () => import('@/views/admin/AdminApplicationsView.vue'),
+              meta: { title: '竞赛申请审核', requiresAuth: true, permission: 'competition:review' },
+            },
+            {
+              path: 'services',
+              name: 'admin-services',
+              component: () => import('@/views/admin/AdminServicesView.vue'),
+              meta: { title: '服务入口管理', requiresAuth: true, permission: 'service:manage' },
+            },
+          ],
+        },
+      ],
+    },
+    {
       path: '/auth/callback',
       name: 'auth-callback',
       component: () => import('@/views/AuthCallbackView.vue'),
@@ -46,9 +84,26 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
 })
 
-router.beforeEach((to) => {
-  if (to.meta.requiresAuth && !getAccessToken()) {
+router.beforeEach(async (to) => {
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
+  if (requiresAuth && !getAccessToken()) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  const requiredPermissions = to.matched
+    .map((record) => record.meta.permission)
+    .filter((permission): permission is string => typeof permission === 'string')
+  if (requiresAuth && requiredPermissions.length > 0) {
+    const userStore = useUserStore()
+    if (!userStore.user) {
+      try {
+        await userStore.loadMe()
+      } catch {
+        return { name: 'login', query: { redirect: to.fullPath } }
+      }
+    }
+    if (requiredPermissions.some((permission) => !userStore.hasPermission(permission))) {
+      return { name: 'home' }
+    }
   }
   return true
 })

@@ -64,3 +64,19 @@ export function minTime(a: string, b: string): string {
 export function maxTime(a: string, b: string): string {
   return a >= b ? a : b
 }
+
+/** 展开闭区间日期列表（yyyy-MM-dd），用于校历批量维护；非法或倒序返回空数组 */
+export function expandDateRange(start: string, end: string): string[] {
+  const from = new Date(`${start}T00:00:00`)
+  const to = new Date(`${end}T00:00:00`)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || from > to) {
+    return []
+  }
+  const result: string[] = []
+  const cursor = new Date(from.getFullYear(), from.getMonth(), from.getDate())
+  while (cursor <= to) {
+    result.push(toDateString(cursor))
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return result
+}

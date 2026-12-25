@@ -182,8 +182,3 @@ export function fetchMyApplications(): Promise<CompetitionApplication[]> {
   return get<CompetitionApplication[]>('/competitions/applications/mine')
 }
 
-// ---------- 管理端（竞赛直接发布） ----------
-
-export function adminCreateCompetition(payload: CompetitionPayload): Promise<void> {
-  return post<void>('/admin/competitions', payload)
-}

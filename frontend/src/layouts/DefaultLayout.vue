@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useUserStore } from '@/stores/user'
@@ -10,7 +10,7 @@ interface NavItem {
   disabled?: boolean
 }
 
-const navItems: NavItem[] = [
+const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
   { label: '日历', to: '/calendar' },
   { label: '课程资料库', disabled: true },
@@ -23,6 +23,13 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const drawerVisible = ref(false)
+
+// 拥有任意后台权限码的用户显示"管理后台"入口
+const navItems = computed<NavItem[]>(() =>
+  userStore.permissions.length > 0
+    ? [...baseNavItems, { label: '管理后台', to: '/admin' }]
+    : baseNavItems,
+)
 
 watch(
   () => route.fullPath,

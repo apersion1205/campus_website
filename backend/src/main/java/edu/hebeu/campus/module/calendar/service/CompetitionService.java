@@ -125,6 +125,13 @@ public class CompetitionService {
         return toViews(competitionMapper.selectList(query));
     }
 
+    /** 管理端：全部竞赛（含已下架），按开始时间倒序 */
+    public List<CompetitionView> listAll() {
+        List<Competition> list = competitionMapper.selectList(Wrappers.<Competition>lambdaQuery()
+                .orderByDesc(Competition::getStartTime, Competition::getId));
+        return toViews(list);
+    }
+
     public Competition create(CompetitionRequest request) {
         validateTime(request);
         requireType(request.typeId());
