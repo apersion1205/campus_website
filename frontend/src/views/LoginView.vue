@@ -13,6 +13,11 @@ const studentNo = ref('')
 const submitting = ref(false)
 
 onMounted(async () => {
+  const ssoError = route.query.ssoError
+  if (typeof ssoError === 'string' && ssoError) {
+    ElMessage.error(ssoError)
+    void router.replace({ name: 'login', query: { ...route.query, ssoError: undefined } })
+  }
   try {
     mockEnabled.value = (await fetchSsoConfig()).mockEnabled
   } catch {
@@ -21,7 +26,12 @@ onMounted(async () => {
 })
 
 function startSsoLogin() {
-  ElMessage.info('统一身份认证真实对接进行中，接口就绪后将跳转学校认证页面')
+  if (mockEnabled.value) {
+    ElMessage.info('当前为开发模拟登录模式，请使用下方模拟登录入口')
+    return
+  }
+  // 真实统一身份认证：由后端生成 state 并 302 跳转学校认证页面
+  window.location.href = `/api/v1/auth/sso/login?redirect=${encodeURIComponent(resolveRedirect())}`
 }
 
 function resolveRedirect(): string {

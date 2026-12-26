@@ -1,6 +1,8 @@
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  # 反向代理（Nginx）转发 X-Forwarded-* 时按真实协议/域名生成回调地址
+  forward-headers-strategy: framework
 
 spring:
   application:
@@ -62,6 +64,15 @@ campus:
   sso:
     # 开发/演示环境模拟登录开关：仅 dev 默认开启，生产环境保持 false
     mock-enabled: ${CAMPUS_SSO_MOCK:false}
+    # 统一身份认证模式：mock（开发模拟）或 cas（标准 CAS 协议，需校园网/VPN 可访问认证服务器）
+    mode: ${CAMPUS_SSO_MODE:mock}
+    cas-base-url: ${CAMPUS_SSO_CAS_BASE_URL:https://cas.hebeu.edu.cn}
+    cas-login-path: ${CAMPUS_SSO_CAS_LOGIN_PATH:/authserver/login}
+    cas-validate-path: ${CAMPUS_SSO_CAS_VALIDATE_PATH:/authserver/serviceValidate}
+    # 后端回调地址；为空时按当前请求 Host 自动推导 /api/v1/auth/sso/callback
+    callback-url: ${CAMPUS_SSO_CALLBACK_URL:}
+    frontend-login-url: ${CAMPUS_SSO_FRONTEND_LOGIN_URL:http://localhost:5173/login}
+    frontend-callback-url: ${CAMPUS_SSO_FRONTEND_CALLBACK_URL:http://localhost:5173/auth/callback}
   bootstrap:
     # 引导管理员学号：该学号首次通过统一身份认证登录时自动授予 ADMIN 角色（不写入仓库，通过环境变量配置）
     admin-student-no: ${CAMPUS_ADMIN_STUDENT_NO:}
