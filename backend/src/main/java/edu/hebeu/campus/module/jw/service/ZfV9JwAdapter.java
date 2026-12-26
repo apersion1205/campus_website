@@ -73,11 +73,6 @@ public class ZfV9JwAdapter implements JwAdapter {
     }
 
     @Override
-    public boolean requiresBinding() {
-        return true;
-    }
-
-    @Override
     public boolean isBound(Long userId) {
         JwSession session = findSession(userId);
         return session != null && session.getExpireAt() != null

@@ -62,7 +62,7 @@ async function loadStatus(): Promise<void> {
     if (!term.value) {
       term.value = status.value.currentTerm
     }
-    if (status.value.requiresBinding && !status.value.bound) {
+    if (!status.value.bound) {
       initBindForm()
     }
   } catch (error) {
@@ -72,12 +72,7 @@ async function loadStatus(): Promise<void> {
   }
 }
 
-const canQuery = computed(() => {
-  if (!status.value) {
-    return false
-  }
-  return !status.value.requiresBinding || status.value.bound
-})
+const canQuery = computed(() => Boolean(status.value?.bound))
 
 async function submitBind(): Promise<void> {
   if (!bindForm.password) {
@@ -230,7 +225,7 @@ function formatWeeks(course: JwCourse): string {
 
 onMounted(async () => {
   await loadStatus()
-  if (status.value && (!status.value.requiresBinding || status.value.bound)) {
+  if (status.value?.bound) {
     await loadTab()
   }
 })
@@ -252,35 +247,30 @@ onMounted(async () => {
         <template v-if="status">
           <div class="status-row">
             <div class="status-info">
-              <el-tag :type="status.mode === 'mock' ? 'info' : 'success'" effect="plain">
-                {{ status.mode === 'mock' ? '模拟教务模式（示例数据）' : '正方 V9 教务' }}
-              </el-tag>
-              <template v-if="status.requiresBinding">
-                <el-tag v-if="status.bound" type="success">已绑定</el-tag>
-                <el-tag v-else type="warning">未绑定</el-tag>
-                <span v-if="status.bound && status.sessionExpireAt" class="muted">
-                  会话有效期至 {{ status.sessionExpireAt }}
-                </span>
-              </template>
-              <span v-else class="muted">开发/演示环境无需绑定账号</span>
+              <el-tag type="success" effect="plain">正方 V9 教务</el-tag>
+              <el-tag v-if="status.bound" type="success">已绑定</el-tag>
+              <el-tag v-else type="warning">未绑定</el-tag>
+              <span v-if="status.bound && status.sessionExpireAt" class="muted">
+                会话有效期至 {{ status.sessionExpireAt }}
+              </span>
             </div>
             <div class="status-actions">
               <span class="muted">考试安排每日自动更新</span>
               <el-switch
                 :model-value="status.autoSync"
                 :loading="autoSyncLoading"
-                :disabled="status.requiresBinding && !status.bound"
+                :disabled="!status.bound"
                 @change="(v: string | number | boolean) => toggleAutoSync(Boolean(v))"
               />
               <span v-if="status.lastSyncAt" class="muted">最近同步：{{ status.lastSyncAt }}</span>
-              <el-button v-if="status.requiresBinding && status.bound" link type="danger" @click="unbind">
+              <el-button v-if="status.bound" link type="danger" @click="unbind">
                 解除绑定
               </el-button>
             </div>
           </div>
 
-          <!-- 绑定表单：仅正方真实模式且未绑定时显示 -->
-          <div v-if="status.requiresBinding && !status.bound" class="bind-box">
+          <!-- 绑定表单：未绑定时显示 -->
+          <div v-if="!status.bound" class="bind-box">
             <h3>绑定教务账号</h3>
             <p class="bind-tip">
               仅用于本次登录教务系统换取会话，<strong>不会保存你的教务密码</strong>；会话 Cookie 加密存储并在过期后失效。
@@ -436,7 +426,7 @@ onMounted(async () => {
         </div>
       </template>
 
-      <p v-else-if="status && status.requiresBinding" class="empty">
+      <p v-else-if="status" class="empty">
         请先绑定教务账号后查看成绩、课表与考试安排。
       </p>
     </div>

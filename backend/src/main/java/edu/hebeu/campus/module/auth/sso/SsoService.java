@@ -1,6 +1,5 @@
 package edu.hebeu.campus.module.auth.sso;
 
-import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.exception.BusinessException;
 import edu.hebeu.campus.config.SsoProperties;
 import edu.hebeu.campus.module.auth.service.LoginCodeStore;
@@ -47,9 +46,6 @@ public class SsoService {
      * @param callbackBaseUrl  后端回调地址（如 https://domain/api/v1/auth/sso/callback）
      */
     public String startLogin(String redirect, String callbackBaseUrl) {
-        if (!properties.isCasMode()) {
-            throw new BusinessException(ErrorCode.SSO_ERROR, "当前为模拟登录模式，请使用模拟登录入口");
-        }
         String safeRedirect = sanitizeRedirect(redirect);
         String state = stateStore.create(safeRedirect);
         String serviceUrl = callbackBaseUrl + "?state=" + state;
@@ -61,9 +57,6 @@ public class SsoService {
      * 处理认证服务器回调，返回需要 302 跳转的前端地址（成功跳转 /auth/callback?code=...，失败跳转登录页并携带 ssoError）。
      */
     public String handleCallback(String state, String ticket, String callbackBaseUrl) {
-        if (!properties.isCasMode()) {
-            return errorRedirect("当前未启用真实统一身份认证");
-        }
         try {
             if (state == null || state.isBlank()) {
                 return errorRedirect("登录 state 参数缺失，请重新登录");

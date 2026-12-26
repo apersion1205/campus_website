@@ -58,10 +58,4 @@ public class CourseScheduleController {
         service.delete(principal.id(), id);
         return Result.ok();
     }
-
-    @Operation(summary = "从教务系统导入课程表（Mock 适配层），返回导入条数")
-    @PostMapping("/import/mock")
-    public Result<Integer> importMock(@AuthenticationPrincipal LoginUser principal) {
-        return Result.ok(service.importCourses(principal.id()));
-    }
 }

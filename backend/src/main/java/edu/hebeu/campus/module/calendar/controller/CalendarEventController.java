@@ -71,10 +71,4 @@ public class CalendarEventController {
         service.delete(principal.id(), id);
         return Result.ok();
     }
-
-    @Operation(summary = "从教务系统导入考试/补考安排（Mock 适配层），返回成功导入条数")
-    @PostMapping("/import/mock")
-    public Result<Integer> importMock(@AuthenticationPrincipal LoginUser principal) {
-        return Result.ok(service.importExams(principal.id()));
-    }
 }

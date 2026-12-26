@@ -88,8 +88,8 @@ class SsoFlowTest {
             </cas:serviceResponse>
             """;
 
-    private static SsoProperties props(String mode, String casBaseUrl) {
-        return new SsoProperties(mode, false, casBaseUrl, "/authserver/login", "/authserver/serviceValidate",
+    private static SsoProperties props(String casBaseUrl) {
+        return new SsoProperties(casBaseUrl, "/authserver/login", "/authserver/serviceValidate",
                 null, "http://fe.test/login", "http://fe.test/auth/callback");
     }
 
@@ -99,7 +99,7 @@ class SsoFlowTest {
     void casClientValidatesTicketAgainstFakeServerAndParsesAttributes() {
         responseStatus = 200;
         responseXml = SUCCESS_XML;
-        CasSsoClient client = new CasSsoClient(props("cas", "http://127.0.0.1:" + casPort));
+        CasSsoClient client = new CasSsoClient(props("http://127.0.0.1:" + casPort));
 
         SsoUser user = client.validateTicket("ST-100-abc", "https://campus.example.com/api/v1/auth/sso/callback?state=s1");
 
@@ -119,7 +119,7 @@ class SsoFlowTest {
         responseXml = "<cas:serviceResponse xmlns:cas='http://www.yale.edu/tp/cas'>"
                 + "<cas:authenticationFailure code='INVALID_TICKET'>ticket ST-bad not recognized</cas:authenticationFailure>"
                 + "</cas:serviceResponse>";
-        CasSsoClient client = new CasSsoClient(props("cas", "http://127.0.0.1:" + casPort));
+        CasSsoClient client = new CasSsoClient(props("http://127.0.0.1:" + casPort));
 
         BusinessException failure = assertThrows(BusinessException.class,
                 () -> client.validateTicket("ST-bad", "http://cb"));
@@ -149,7 +149,7 @@ class SsoFlowTest {
         assertEquals(ErrorCode.SSO_ERROR, unavailable.getErrorCode());
         assertTrue(unavailable.getMessage().contains("暂不可用"));
 
-        CasSsoClient downClient = new CasSsoClient(props("cas", "http://127.0.0.1:1"));
+        CasSsoClient downClient = new CasSsoClient(props("http://127.0.0.1:1"));
         BusinessException down = assertThrows(BusinessException.class,
                 () -> downClient.validateTicket("ST-4", "http://cb"));
         assertEquals(ErrorCode.SSO_ERROR, down.getErrorCode());
@@ -192,14 +192,14 @@ class SsoFlowTest {
         final LoginCodeStore loginCodeStore = mock(LoginCodeStore.class);
         final SsoService service;
 
-        Fixture(String mode) {
-            this.service = new SsoService(client, stateStore, accountService, loginCodeStore, props(mode, "https://cas.test"));
+        Fixture() {
+            this.service = new SsoService(client, stateStore, accountService, loginCodeStore, props("https://cas.test"));
         }
     }
 
     @Test
     void startLoginBuildsCasAuthorizeUrlWithStateAndSanitizedRedirect() {
-        Fixture f = new Fixture("cas");
+        Fixture f = new Fixture();
         when(f.stateStore.create("/calendar?tab=week")).thenReturn("state123");
 
         String url = f.service.startLogin("/calendar?tab=week", "https://campus.example.com/api/v1/auth/sso/callback");
@@ -214,16 +214,8 @@ class SsoFlowTest {
     }
 
     @Test
-    void startLoginRejectedInMockMode() {
-        Fixture f = new Fixture("mock");
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> f.service.startLogin("/", "https://cb"));
-        assertEquals(ErrorCode.SSO_ERROR, ex.getErrorCode());
-    }
-
-    @Test
     void callbackSuccessCreatesAccountAndRedirectsWithOneTimeCode() {
-        Fixture f = new Fixture("cas");
+        Fixture f = new Fixture();
         when(f.stateStore.consume("s1")).thenReturn("/jw");
         when(f.client.validateTicket("ST-1", "https://api.test/api/v1/auth/sso/callback?state=s1"))
                 .thenReturn(new SsoUser("230210999", "张三", "计算机学院", "计科"));
@@ -240,7 +232,7 @@ class SsoFlowTest {
 
     @Test
     void callbackErrorsRedirectToFrontendLoginWithMessage() {
-        Fixture f = new Fixture("cas");
+        Fixture f = new Fixture();
         // state 缺失
         String missingState = f.service.handleCallback(null, "ST-1", "https://cb");
         assertTrue(missingState.startsWith("http://fe.test/login?ssoError="));
@@ -272,16 +264,11 @@ class SsoFlowTest {
         when(f.client.validateTicket("ST-err", "https://cb?state=s4")).thenThrow(new IllegalStateException("boom"));
         String unexpected = f.service.handleCallback("s4", "ST-err", "https://cb");
         assertTrue(java.net.URLDecoder.decode(unexpected, StandardCharsets.UTF_8).contains("登录失败，请稍后重试"));
-
-        // 模拟模式
-        Fixture mockFixture = new Fixture("mock");
-        String mockRedirect = mockFixture.service.handleCallback("s", "ST", "https://cb");
-        assertTrue(java.net.URLDecoder.decode(mockRedirect, StandardCharsets.UTF_8).contains("未启用真实统一身份认证"));
     }
 
     @Test
     void callbackRejectsSsoUserWithoutStudentNo() {
-        Fixture f = new Fixture("cas");
+        Fixture f = new Fixture();
         when(f.stateStore.consume("s5")).thenReturn("/");
         when(f.client.validateTicket("ST-5", "https://cb?state=s5")).thenReturn(new SsoUser(" ", "张三", null, null));
         String redirect = f.service.handleCallback("s5", "ST-5", "https://cb");

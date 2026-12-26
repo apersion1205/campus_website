@@ -7,9 +7,7 @@ export interface JwTerm {
 }
 
 export interface JwStatus {
-  mode: string
   adapter: string
-  requiresBinding: boolean
   bound: boolean
   autoSync: boolean
   lastSyncAt?: string

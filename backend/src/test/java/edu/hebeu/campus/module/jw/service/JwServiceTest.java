@@ -2,7 +2,6 @@ package edu.hebeu.campus.module.jw.service;
 
 import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.exception.BusinessException;
-import edu.hebeu.campus.config.JwProperties;
 import edu.hebeu.campus.module.calendar.service.CalendarEventService;
 import edu.hebeu.campus.module.calendar.service.CourseScheduleService;
 import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwStatus;
@@ -13,7 +12,6 @@ import edu.hebeu.campus.module.system.mapper.SysUserMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,16 +38,12 @@ class JwServiceTest {
     private final SysUserMapper userMapper = mock(SysUserMapper.class);
     private final CalendarEventService calendarEventService = mock(CalendarEventService.class);
     private final CourseScheduleService courseScheduleService = mock(CourseScheduleService.class);
-    private JwProperties properties;
     private JwService service;
 
     @BeforeEach
     void setUp() {
-        properties = new JwProperties("mock", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        service = new JwService(adapter, properties, sessionMapper, userMapper, calendarEventService, courseScheduleService);
-        when(adapter.code()).thenReturn("mock");
-        when(adapter.requiresBinding()).thenReturn(false);
+        service = new JwService(adapter, sessionMapper, userMapper, calendarEventService, courseScheduleService);
+        when(adapter.code()).thenReturn("zf-v9");
         when(adapter.isBound(anyLong())).thenReturn(true);
     }
 
@@ -64,68 +58,48 @@ class JwServiceTest {
     }
 
     @Test
-    void statusInMockMode() {
+    void statusWithSessionReportsAutoSync() {
         JwSession session = new JwSession();
         session.setUserId(USER_ID);
-        session.setAdapter("mock");
+        session.setAdapter("zf-v9");
         session.setAutoSync(1);
         session.setLastSyncAt(LocalDateTime.of(2026, 12, 25, 7, 0));
         when(sessionMapper.selectOne(any())).thenReturn(session);
 
         JwStatus status = service.status(USER_ID);
 
-        assertEquals("mock", status.mode());
-        assertEquals("mock", status.adapter());
-        assertFalse(status.requiresBinding());
+        assertEquals("zf-v9", status.adapter());
         assertTrue(status.bound());
         assertTrue(status.autoSync());
         assertEquals(LocalDateTime.of(2026, 12, 25, 7, 0), status.lastSyncAt());
     }
 
     @Test
-    void statusInZfModeBeforeBind() {
-        JwProperties zfProps = new JwProperties("zf", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        JwService zfService = new JwService(adapter, zfProps, sessionMapper, userMapper, calendarEventService, courseScheduleService);
-        when(adapter.code()).thenReturn("zf-v9");
-        when(adapter.requiresBinding()).thenReturn(true);
+    void statusBeforeBind() {
         when(adapter.isBound(USER_ID)).thenReturn(false);
         when(sessionMapper.selectOne(any())).thenReturn(null);
 
-        JwStatus status = zfService.status(USER_ID);
+        JwStatus status = service.status(USER_ID);
 
-        assertEquals("zf", status.mode());
-        assertTrue(status.requiresBinding());
+        assertEquals("zf-v9", status.adapter());
         assertFalse(status.bound());
         assertFalse(status.autoSync());
     }
 
     @Test
     void bindUsesCurrentUserStudentNoWhenUsernameBlank() {
-        JwProperties zfProps = new JwProperties("zf", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        JwService zfService = new JwService(adapter, zfProps, sessionMapper, userMapper, calendarEventService, courseScheduleService);
-        when(adapter.requiresBinding()).thenReturn(true);
         SysUser user = new SysUser();
         user.setId(USER_ID);
         user.setStudentNo("230210003");
         when(userMapper.selectById(USER_ID)).thenReturn(user);
 
-        zfService.bind(USER_ID, "  ", "pwd");
+        service.bind(USER_ID, "  ", "pwd");
 
         verify(adapter).bind(USER_ID, "230210003", "pwd");
     }
 
     @Test
-    void bindRejectedInMockMode() {
-        BusinessException ex = assertThrows(BusinessException.class, () -> service.bind(USER_ID, "230210003", "pwd"));
-
-        assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
-        verify(adapter, never()).bind(anyLong(), any(), any());
-    }
-
-    @Test
-    void autoSyncInMockModeCreatesSessionRow() {
+    void autoSyncCreatesSessionRowWhenBound() {
         when(sessionMapper.selectOne(any())).thenReturn(null);
         when(sessionMapper.insert(any(JwSession.class))).thenAnswer(inv -> {
             JwSession s = inv.getArgument(0);
@@ -139,15 +113,10 @@ class JwServiceTest {
     }
 
     @Test
-    void autoSyncInZfModeRequiresBinding() {
-        JwProperties zfProps = new JwProperties("zf", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        JwService zfService = new JwService(adapter, zfProps, sessionMapper, userMapper, calendarEventService, courseScheduleService);
-        when(adapter.code()).thenReturn("zf-v9");
-        when(adapter.requiresBinding()).thenReturn(true);
+    void autoSyncRequiresBinding() {
         when(adapter.isBound(USER_ID)).thenReturn(false);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> zfService.setAutoSync(USER_ID, true));
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.setAutoSync(USER_ID, true));
 
         assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
         verify(sessionMapper, never()).insert(any(JwSession.class));
@@ -199,7 +168,7 @@ class JwServiceTest {
     void importExamsAndTimetableDelegateAndTouchLastSync() {
         JwSession session = new JwSession();
         session.setUserId(USER_ID);
-        session.setAdapter("mock");
+        session.setAdapter("zf-v9");
         when(sessionMapper.selectOne(any())).thenReturn(session);
         when(calendarEventService.importExams(USER_ID)).thenReturn(2);
         when(courseScheduleService.importCourses(USER_ID)).thenReturn(5);
@@ -214,11 +183,11 @@ class JwServiceTest {
     void autoSyncAllContinuesWhenOneUserFails() {
         JwSession ok = new JwSession();
         ok.setUserId(1L);
-        ok.setAdapter("mock");
+        ok.setAdapter("zf-v9");
         ok.setAutoSync(1);
         JwSession bad = new JwSession();
         bad.setUserId(2L);
-        bad.setAdapter("mock");
+        bad.setAdapter("zf-v9");
         bad.setAutoSync(1);
         when(sessionMapper.selectList(any())).thenReturn(List.of(ok, bad));
         doAnswer(inv -> {

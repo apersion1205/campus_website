@@ -7,17 +7,14 @@ import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
 import java.util.List;
 
 /**
- * 教务适配层：隔离具体教务系统（Mock 或正方 V9）的登录、会话与解析细节。
+ * 教务适配层：隔离正方 V9 教务系统的登录、会话与解析细节。
  * <p>
  * 无学期参数的 fetch* 方法使用当前学期；带 xnm（学年起始年）/ xqm（学期代码 3/12/16）的方法用于按学期查询。
  */
 public interface JwAdapter {
 
-    /** 适配器标识：mock / zf-v9 */
+    /** 适配器标识：zf-v9 */
     String code();
-
-    /** 是否需要用户绑定教务账号（真实教务为 true，模拟数据为 false） */
-    boolean requiresBinding();
 
     /** 指定用户当前是否已绑定且会话有效 */
     boolean isBound(Long userId);

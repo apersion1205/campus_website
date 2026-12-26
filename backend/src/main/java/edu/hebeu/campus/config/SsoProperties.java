@@ -5,8 +5,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /**
  * 统一身份认证配置，对应 application.yml 中的 campus.sso.*。
  *
- * @param mode                  mock（开发模拟）或 cas（真实统一身份认证，按 CAS 协议实现）
- * @param mockEnabled           dev 模拟登录开关（与 mode 独立，生产必须 false）
  * @param casBaseUrl            认证服务器地址（如 https://cas.hebeu.edu.cn）
  * @param casLoginPath          登录页路径（Apereo CAS 默认 /authserver/login）
  * @param casValidatePath       票据校验路径（默认 /authserver/serviceValidate，返回 CAS XML）
@@ -16,18 +14,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "campus.sso")
 public record SsoProperties(
-        String mode,
-        Boolean mockEnabled,
         String casBaseUrl,
         String casLoginPath,
         String casValidatePath,
         String callbackUrl,
         String frontendLoginUrl,
         String frontendCallbackUrl) {
-
-    public boolean isCasMode() {
-        return "cas".equalsIgnoreCase(mode);
-    }
 
     public String casBaseUrlOrDefault() {
         return blankToDefault(casBaseUrl, "https://cas.hebeu.edu.cn");

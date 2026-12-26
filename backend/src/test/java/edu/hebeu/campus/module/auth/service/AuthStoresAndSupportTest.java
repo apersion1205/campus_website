@@ -1,14 +1,8 @@
 package edu.hebeu.campus.module.auth.service;
 
-import edu.hebeu.campus.common.api.ErrorCode;
-import edu.hebeu.campus.common.exception.BusinessException;
 import edu.hebeu.campus.infra.RateLimitService;
-import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
-import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
-import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
 import edu.hebeu.campus.module.jw.service.JwAutoSyncJob;
 import edu.hebeu.campus.module.jw.service.JwService;
-import edu.hebeu.campus.module.jw.service.MockJwAdapter;
 import edu.hebeu.campus.module.message.dto.MessageDtos.NotifyAnnouncement;
 import edu.hebeu.campus.module.message.service.NotificationPushService;
 import edu.hebeu.campus.security.JwtAuthenticationFilter;
@@ -34,21 +28,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 认证存储（TokenStore / LoginCodeStore）、JWT 过滤器、限流、推送、定时任务、模拟教务与公告推送等支撑类单元测试。
+ * 认证存储（TokenStore / LoginCodeStore）、JWT 过滤器、限流、推送、定时任务与公告推送等支撑类单元测试。
  */
 class AuthStoresAndSupportTest {
 
@@ -274,30 +264,5 @@ class AuthStoresAndSupportTest {
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         assertNotNull(request.getAttribute("jwt.error"));
-    }
-
-    // ---------- MockJwAdapter ----------
-
-    @Test
-    void mockJwAdapterProvidesDeterministicDataAndRejectsBind() {
-        MockJwAdapter adapter = new MockJwAdapter();
-        assertEquals("mock", adapter.code());
-        assertFalse(adapter.requiresBinding());
-        assertTrue(adapter.isBound(1L));
-        adapter.unbind(1L);
-
-        List<JwExam> exams = adapter.fetchExams(1L);
-        List<JwCourse> courses = adapter.fetchTimetable(1L);
-        List<JwGrade> grades = adapter.fetchGrades(1L);
-        assertEquals(3, exams.size());
-        assertEquals(1, exams.stream().filter(e -> "MAKEUP".equals(e.eventType())).count());
-        assertEquals(5, courses.size());
-        assertEquals(6, grades.size());
-        assertTrue(courses.get(0).jwId().contains("1"));
-        assertEquals(courses.size(), adapter.fetchTimetable(1L, 2026, 3).size());
-        assertEquals(grades.size(), adapter.fetchGrades(1L, 2026, 3).size());
-
-        BusinessException ex = assertThrows(BusinessException.class, () -> adapter.bind(1L, "u", "p"));
-        assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
     }
 }

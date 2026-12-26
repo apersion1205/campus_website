@@ -3,7 +3,6 @@ package edu.hebeu.campus.module.jw.service;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.exception.BusinessException;
-import edu.hebeu.campus.config.JwProperties;
 import edu.hebeu.campus.module.calendar.service.CalendarEventService;
 import edu.hebeu.campus.module.calendar.service.CourseScheduleService;
 import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwStatus;
@@ -32,20 +31,17 @@ public class JwService {
     private static final Logger log = LoggerFactory.getLogger(JwService.class);
 
     private final JwAdapter adapter;
-    private final JwProperties properties;
     private final JwSessionMapper sessionMapper;
     private final SysUserMapper userMapper;
     private final CalendarEventService calendarEventService;
     private final CourseScheduleService courseScheduleService;
 
     public JwService(JwAdapter adapter,
-                     JwProperties properties,
                      JwSessionMapper sessionMapper,
                      SysUserMapper userMapper,
                      CalendarEventService calendarEventService,
                      CourseScheduleService courseScheduleService) {
         this.adapter = adapter;
-        this.properties = properties;
         this.sessionMapper = sessionMapper;
         this.userMapper = userMapper;
         this.calendarEventService = calendarEventService;
@@ -76,15 +72,12 @@ public class JwService {
         JwSession session = findSession(userId);
         boolean bound = adapter.isBound(userId);
         boolean autoSync = session != null && session.getAutoSync() != null && session.getAutoSync() == 1;
-        return new JwStatus(properties.isZfMode() ? "zf" : "mock", adapter.code(), adapter.requiresBinding(), bound,
-                autoSync, session == null ? null : session.getLastSyncAt(),
+        return new JwStatus(adapter.code(), bound, autoSync,
+                session == null ? null : session.getLastSyncAt(),
                 session == null ? null : session.getExpireAt(), currentTerm());
     }
 
     public void bind(Long userId, String username, String password) {
-        if (!adapter.requiresBinding()) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "当前为模拟教务模式，无需绑定教务账号");
-        }
         String account = username == null ? "" : username.trim();
         if (account.isEmpty()) {
             SysUser user = userMapper.selectById(userId);
@@ -101,7 +94,7 @@ public class JwService {
     }
 
     public JwStatus setAutoSync(Long userId, boolean enabled) {
-        if (adapter.requiresBinding() && !adapter.isBound(userId)) {
+        if (!adapter.isBound(userId)) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "请先绑定教务账号后再开启自动更新");
         }
         JwSession session = findSession(userId);

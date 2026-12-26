@@ -15,10 +15,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import java.net.URI;
 
 /**
- * 统一身份认证入口与回调（真实 CAS 协议流程）：
+ * 统一身份认证入口与回调（CAS 协议流程）：
  * GET /api/v1/auth/sso/login?redirect=/xxx → 302 认证服务器；
  * GET /api/v1/auth/sso/callback?state=...&ticket=ST-... → 校验后 302 前端 /auth/callback?code=...。
- * 模拟模式（campus.sso.mode=mock）下 /login 会跳回前端登录页的模拟登录入口。
  */
 @Tag(name = "认证-统一身份认证")
 @RestController
@@ -38,9 +37,6 @@ public class SsoController {
     @Operation(summary = "统一身份认证登录入口（302 跳转认证服务器）")
     @GetMapping("/login")
     public ResponseEntity<Void> login(@RequestParam(required = false) String redirect, HttpServletRequest request) {
-        if (!properties.isCasMode()) {
-            return redirectTo(properties.frontendLoginUrlOrDefault() + "?mock=1");
-        }
         return redirectTo(ssoService.startLogin(redirect, callbackBase(request)));
     }
 

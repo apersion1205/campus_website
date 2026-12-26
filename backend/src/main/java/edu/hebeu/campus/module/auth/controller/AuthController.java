@@ -6,11 +6,11 @@ import edu.hebeu.campus.module.auth.dto.RefreshTokenRequest;
 import edu.hebeu.campus.module.auth.dto.TokenResponse;
 import edu.hebeu.campus.module.auth.dto.UserMeResponse;
 import edu.hebeu.campus.module.auth.service.AuthService;
+import edu.hebeu.campus.module.auth.service.JwLoginService;
 import edu.hebeu.campus.security.LoginUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,23 +28,17 @@ public class AuthController {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final AuthService authService;
-    private final edu.hebeu.campus.module.auth.service.JwLoginService jwLoginService;
-    private final boolean mockEnabled;
+    private final JwLoginService jwLoginService;
 
-    public AuthController(AuthService authService,
-                          edu.hebeu.campus.module.auth.service.JwLoginService jwLoginService,
-                          @Value("${campus.sso.mock-enabled:false}") boolean mockEnabled) {
+    public AuthController(AuthService authService, JwLoginService jwLoginService) {
         this.authService = authService;
         this.jwLoginService = jwLoginService;
-        this.mockEnabled = mockEnabled;
     }
 
-    @Operation(summary = "认证方式配置", description = "告知前端当前是否启用正方教务登录与模拟登录入口")
+    @Operation(summary = "认证方式配置", description = "告知前端当前是否启用正方教务登录")
     @GetMapping("/sso/config")
     public Result<java.util.Map<String, Object>> ssoConfig() {
-        return Result.ok(java.util.Map.of(
-                "mockEnabled", mockEnabled,
-                "jwLoginEnabled", jwLoginService.isEnabled()));
+        return Result.ok(java.util.Map.of("jwLoginEnabled", jwLoginService.isEnabled()));
     }
 
     @Operation(summary = "一次性登录码换取令牌", description = "统一身份认证回调成功后，前端使用临时登录码换取 Access/Refresh Token")

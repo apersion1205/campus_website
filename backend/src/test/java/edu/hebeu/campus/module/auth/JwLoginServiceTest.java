@@ -2,7 +2,6 @@ package edu.hebeu.campus.module.auth;
 
 import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.exception.BusinessException;
-import edu.hebeu.campus.config.JwProperties;
 import edu.hebeu.campus.module.auth.dto.LoginCodeResponse;
 import edu.hebeu.campus.module.auth.service.JwLoginService;
 import edu.hebeu.campus.module.auth.service.LoginCodeStore;
@@ -12,10 +11,7 @@ import edu.hebeu.campus.module.system.service.UserAccountService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,14 +30,11 @@ class JwLoginServiceTest {
     private final JwAdapter adapter = mock(JwAdapter.class);
     private final UserAccountService accountService = mock(UserAccountService.class);
     private final LoginCodeStore loginCodeStore = mock(LoginCodeStore.class);
-    private JwProperties zfProperties;
-    private JwLoginService zfService;
+    private JwLoginService service;
 
     @BeforeEach
     void setUp() {
-        zfProperties = new JwProperties("zf", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        zfService = new JwLoginService(adapter, zfProperties, accountService, loginCodeStore);
+        service = new JwLoginService(adapter, accountService, loginCodeStore);
 
         SysUser user = new SysUser();
         user.setId(USER_ID);
@@ -53,16 +46,12 @@ class JwLoginServiceTest {
 
     @Test
     void enabledOnlyInZfMode() {
-        assertTrue(zfService.isEnabled());
-        JwProperties mockProperties = new JwProperties("mock", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        JwLoginService mockService = new JwLoginService(adapter, mockProperties, accountService, loginCodeStore);
-        assertFalse(mockService.isEnabled());
+        assertTrue(service.isEnabled());
     }
 
     @Test
     void successfulJwLoginBindsSessionAndReturnsLoginCode() {
-        LoginCodeResponse response = zfService.login(" 230210207 ", "secret");
+        LoginCodeResponse response = service.login(" 230210207 ", "secret");
 
         assertEquals("one-time-code", response.code());
         verify(accountService).findOrCreateFromSso("230210207", null, null, null);
@@ -76,7 +65,7 @@ class JwLoginServiceTest {
         BusinessException wrong = new BusinessException(ErrorCode.BAD_REQUEST, "教务账号或密码错误");
         doThrow(wrong).when(adapter).bind(anyLong(), anyString(), anyString());
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> zfService.login("230210207", "bad"));
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.login("230210207", "bad"));
         assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
         verify(loginCodeStore, never()).create(anyLong());
     }
@@ -86,7 +75,7 @@ class JwLoginServiceTest {
         doThrow(new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务系统暂不可用"))
                 .when(adapter).bind(anyLong(), anyString(), anyString());
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> zfService.login("230210207", "secret"));
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.login("230210207", "secret"));
         assertEquals(ErrorCode.JW_UNAVAILABLE, ex.getErrorCode());
         verify(loginCodeStore, never()).create(anyLong());
     }
@@ -96,25 +85,19 @@ class JwLoginServiceTest {
         when(accountService.requireActiveUser(USER_ID))
                 .thenThrow(new BusinessException(ErrorCode.ACCOUNT_DISABLED));
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> zfService.login("230210207", "secret"));
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.login("230210207", "secret"));
         assertEquals(ErrorCode.ACCOUNT_DISABLED, ex.getErrorCode());
         verify(adapter, never()).bind(anyLong(), anyString(), anyString());
         verify(loginCodeStore, never()).create(anyLong());
     }
 
     @Test
-    void rejectsBlankCredentialsAndMockMode() {
-        BusinessException noAccount = assertThrows(BusinessException.class, () -> zfService.login("  ", "secret"));
+    void rejectsBlankCredentials() {
+        BusinessException noAccount = assertThrows(BusinessException.class, () -> service.login("  ", "secret"));
         assertEquals(ErrorCode.BAD_REQUEST, noAccount.getErrorCode());
-        BusinessException noPassword = assertThrows(BusinessException.class, () -> zfService.login("230210207", ""));
+        BusinessException noPassword = assertThrows(BusinessException.class, () -> service.login("230210207", ""));
         assertEquals(ErrorCode.BAD_REQUEST, noPassword.getErrorCode());
         verify(adapter, never()).bind(anyLong(), anyString(), anyString());
-
-        JwProperties mockProperties = new JwProperties("mock", "https://jwglxxfwpt.hebeu.edu.cn", "key",
-                Duration.ofMinutes(30), Duration.ofSeconds(5), "0 0 7 * * *");
-        JwLoginService mockService = new JwLoginService(adapter, mockProperties, accountService, loginCodeStore);
-        BusinessException notEnabled = assertThrows(BusinessException.class, () -> mockService.login("230210207", "secret"));
-        assertEquals(ErrorCode.BAD_REQUEST, notEnabled.getErrorCode());
         verify(accountService, never()).findOrCreateFromSso(anyString(), any(), any(), any());
     }
 }

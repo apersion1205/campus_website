@@ -85,8 +85,6 @@ services:
       CAMPUS_JWT_SECRET: ${CAMPUS_JWT_SECRET:?请在 .env.prod 中配置 CAMPUS_JWT_SECRET}
       CAMPUS_CORS_ORIGINS: https://${DOMAIN:?请在 .env.prod 中配置 DOMAIN}
       CAMPUS_ADMIN_STUDENT_NO: ${CAMPUS_ADMIN_STUDENT_NO:-}
-      CAMPUS_SSO_MOCK: "false"
-      CAMPUS_JW_MODE: ${CAMPUS_JW_MODE:-zf}
       CAMPUS_JW_SESSION_KEY: ${CAMPUS_JW_SESSION_KEY:?请在 .env.prod 中配置 CAMPUS_JW_SESSION_KEY}
     depends_on:
       mysql:

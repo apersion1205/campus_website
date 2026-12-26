@@ -14,7 +14,7 @@ public class JwSession {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long userId;
-    /** zf-v9 / mock */
+    /** zf-v9 */
     private String adapter;
     /** AES-GCM 加密的会话 JSON（含 Cookie），不落明文 */
     private String sessionData;

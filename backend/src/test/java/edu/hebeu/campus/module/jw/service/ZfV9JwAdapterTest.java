@@ -110,7 +110,7 @@ class ZfV9JwAdapterTest {
     }
 
     private ZfV9JwAdapter newAdapter(String baseUrl, Duration timeout) {
-        JwProperties properties = new JwProperties("zf", baseUrl, "unit-test-session-key-0123456789",
+        JwProperties properties = new JwProperties(baseUrl, "unit-test-session-key-0123456789",
                 Duration.ofMinutes(30), timeout, "0 0 7 * * *");
         return new ZfV9JwAdapter(properties, sessionMapper, new ObjectMapper());
     }

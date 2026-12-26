@@ -19,7 +19,7 @@ public final class JwApiDtos {
     }
 
     /** 教务适配层状态与当前用户的绑定状态 */
-    public record JwStatus(String mode, String adapter, boolean requiresBinding, boolean bound, boolean autoSync,
+    public record JwStatus(String adapter, boolean bound, boolean autoSync,
                            LocalDateTime lastSyncAt, LocalDateTime sessionExpireAt, JwTerm currentTerm) {
     }
 

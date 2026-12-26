@@ -20,12 +20,10 @@ campus:
   cors:
     allowed-origins: ${CAMPUS_CORS_ORIGINS:}
   sso:
-    # 生产默认启用真实统一身份认证（CAS 协议）；实际登录/校验路径与字段需在校园网环境核实后配置
-    mode: ${CAMPUS_SSO_MODE:cas}
+    # 统一身份认证（CAS 协议）；实际登录/校验路径与字段需在校园网环境核实后配置
     frontend-login-url: ${CAMPUS_SSO_FRONTEND_LOGIN_URL:/login}
     frontend-callback-url: ${CAMPUS_SSO_FRONTEND_CALLBACK_URL:/auth/callback}
   jw:
-    mode: ${CAMPUS_JW_MODE:zf}
     # 生产环境必须显式配置教务会话加密密钥
     session-key: ${CAMPUS_JW_SESSION_KEY}
 
