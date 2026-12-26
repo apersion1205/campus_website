@@ -232,13 +232,16 @@ public class MaterialService {
                 myRating = rating.getScore();
             }
         }
-        String uploaderNickname = userNicknames(Set.of(material.getUploaderId())).getOrDefault(material.getUploaderId(), "同学");
+        String uploaderNickname = "CRAWLER".equals(material.getOrigin())
+                ? "开源资料" : userNicknames(Set.of(material.getUploaderId())).getOrDefault(material.getUploaderId(), "同学");
         String courseName = material.getCourseId() == null ? null : courseService.courseNames(Set.of(material.getCourseId())).get(material.getCourseId());
         return new MaterialDetail(material.getId(), material.getTitle(), material.getContentMd(), material.getCategory(),
                 material.getCourseId(), courseName, material.getUploaderId(), uploaderNickname, material.getStatus(),
                 material.getRatingAvg(), material.getRatingCount(), material.getCommentCount(),
                 (material.getViewCount() == null ? 0 : material.getViewCount()) + (int) Math.max(pendingViews, 0L),
                 myRating, attachmentViews, commentViews,
+                material.getOrigin() == null ? "USER" : material.getOrigin(),
+                material.getSourceUrl(), material.getSourceName(), material.getLicense(),
                 material.getCreatedAt(), material.getUpdatedAt());
     }
 
@@ -398,9 +401,13 @@ public class MaterialService {
                 .stream().collect(Collectors.groupingBy(MaterialAttachment::getMaterialId, Collectors.counting()));
         return list.stream().map(m -> new MaterialSummary(m.getId(), m.getTitle(), m.getCategory(), m.getCourseId(),
                 m.getCourseId() == null ? null : courseNames.get(m.getCourseId()), m.getUploaderId(),
-                nicknames.getOrDefault(m.getUploaderId(), "同学"), m.getStatus(), m.getReviewRemark(), m.getRatingAvg(),
+                "CRAWLER".equals(m.getOrigin()) ? "开源资料"
+                        : nicknames.getOrDefault(m.getUploaderId(), "同学"),
+                m.getStatus(), m.getReviewRemark(), m.getRatingAvg(),
                 m.getRatingCount(), m.getCommentCount(), attachmentCounts.getOrDefault(m.getId(), 0L).intValue(),
-                m.getViewCount(), m.getCreatedAt(), m.getUpdatedAt())).toList();
+                m.getViewCount(), m.getOrigin() == null ? "USER" : m.getOrigin(),
+                m.getSourceUrl(), m.getSourceName(), m.getLicense(),
+                m.getCreatedAt(), m.getUpdatedAt())).toList();
     }
 
     private Map<Long, String> userNicknames(Set<Long> userIds) {

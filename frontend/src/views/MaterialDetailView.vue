@@ -136,10 +136,19 @@ onMounted(load)
                 <el-tag size="small" effect="plain">
                   {{ detail.category === 'COURSE' ? '课程资料' : '资源分享' }}
                 </el-tag>
+                <el-tag v-if="detail.origin === 'CRAWLER'" size="small" type="success" effect="plain">开源同步</el-tag>
+                <el-tag v-if="detail.license" size="small" effect="plain">{{ detail.license }}</el-tag>
                 <span v-if="detail.courseName">课程：{{ detail.courseName }}</span>
-                <span>上传者 {{ detail.uploaderNickname }}</span>
+                <span v-if="detail.origin === 'CRAWLER'">来源 {{ detail.sourceName || '开源项目' }}</span>
+                <span v-else>上传者 {{ detail.uploaderNickname }}</span>
                 <span>更新于 {{ detail.updatedAt.slice(0, 10) }}</span>
                 <span>浏览 {{ detail.viewCount }}</span>
+                <a
+                  v-if="detail.sourceUrl"
+                  :href="detail.sourceUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >查看原文/来源 ↗</a>
               </p>
             </div>
             <el-button text type="danger" size="small" @click="openReport">举报</el-button>

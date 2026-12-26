@@ -79,6 +79,20 @@ campus:
     session-ttl: 30m
     request-timeout: 10s
     auto-sync-cron: ${CAMPUS_JW_AUTO_SYNC_CRON:0 0 7 * * *}
+  resource-crawl:
+    # 课程资料库开源资源定时抓取（GitHub 开放许可仓库 + 管理员配置白名单来源）
+    enabled: ${CAMPUS_RESOURCE_CRAWL_ENABLED:true}
+    interval-ms: ${CAMPUS_RESOURCE_CRAWL_INTERVAL_MS:21600000}
+    initial-delay-ms: ${CAMPUS_RESOURCE_CRAWL_INITIAL_DELAY_MS:180000}
+    # 可选：GitHub API Token（提升速率限制）
+    github-token: ${CAMPUS_RESOURCE_CRAWL_GITHUB_TOKEN:}
+    github-api-base: ${CAMPUS_RESOURCE_CRAWL_GITHUB_API_BASE:https://api.github.com}
+    request-timeout-ms: 15000
+    max-file-size: 20971520
+    max-items-per-source: 10
+  paid:
+    # 付费软件个人令牌/授权凭证落库加密密钥（AES-GCM），生产环境务必通过环境变量覆盖
+    credential-key: ${CAMPUS_PAID_CREDENTIAL_KEY:dev-only-paid-credential-key-please-change-in-production-0123456789}
   minio:
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
     access-key: ${MINIO_ACCESS_KEY:minioadmin}

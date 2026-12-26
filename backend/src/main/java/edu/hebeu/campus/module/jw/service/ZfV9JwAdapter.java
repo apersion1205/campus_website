@@ -114,12 +114,25 @@ public class ZfV9JwAdapter implements JwAdapter {
                     + "&language=zh_CN"
                     + "&yhm=" + urlEncode(username.trim())
                     + "&mm=" + urlEncode(encryptedPassword);
-            postForm(base + "/xtgl/login_slogin.html?time=" + System.currentTimeMillis(), form, cookies,
+            HttpResult loginResult = postForm(base + "/xtgl/login_slogin.html?time=" + System.currentTimeMillis(), form, cookies,
                     base + "/xtgl/login_slogin.html");
+            if (loginResult.status >= 400) {
+                throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务系统暂不可用（HTTP " + loginResult.status + "）");
+            }
+            // 登录失败时正方返回 200 + 登录页，页面 #tips/.tips 中带有明确原因（如“用户名或密码不正确”）
+            String loginTips = extractLoginTips(loginResult.body);
+            if (captchaRequired(loginResult.body, loginTips)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST,
+                        "教务系统要求输入验证码（多次登录失败后触发），请先前往教务系统网页完成一次登录或稍后再试");
+            }
+            if (!loginTips.isEmpty()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST,
+                        "教务账号或密码错误（教务系统提示：" + loginTips + "）");
+            }
 
             HttpResult index = get(base + "/xtgl/index_initMenu.html?jsdm=xs", cookies, base + "/xtgl/login_slogin.html");
             if (index.status >= 300 || index.body.contains("name=\"mm\"") || index.body.contains("name='mm'")) {
-                throw new BusinessException(ErrorCode.BAD_REQUEST, "教务账号或密码错误，或当前登录需要验证码，请前往教务系统确认");
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "教务账号或密码错误，请确认后重试");
             }
             if (!index.body.contains("clickMenu") && !index.body.contains("xs")) {
                 throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务登录结果无法识别，请稍后重试");
@@ -243,6 +256,35 @@ public class ZfV9JwAdapter implements JwAdapter {
         } catch (Exception ex) {
             throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务系统暂不可用，请稍后重试");
         }
+    }
+
+    /**
+     * 提取正方登录失败页的提示文本（如“用户名或密码不正确，请重新输入！”）；成功跳转页或空响应返回空串。
+     */
+    static String extractLoginTips(String body) {
+        if (body == null || body.isBlank()) {
+            return "";
+        }
+        Document doc = Jsoup.parse(body);
+        String tips = doc.select("#tips, .tips").text();
+        return tips.replaceAll("\\s+", " ").trim();
+    }
+
+    /**
+     * 判断正方登录是否要求图形验证码：页面出现验证码输入框、dlsfbxyzm=1，或提示文本包含“验证码”。
+     */
+    static boolean captchaRequired(String body, String tips) {
+        if (tips != null && tips.contains("验证码")) {
+            return true;
+        }
+        if (body == null || body.isBlank()) {
+            return false;
+        }
+        Document doc = Jsoup.parse(body);
+        if ("1".equals(doc.select("input[name=dlsfbxyzm]").attr("value"))) {
+            return true;
+        }
+        return !doc.select("input[name=yzm]").isEmpty();
     }
 
     private String postData(StoredSession session, String path, String form, String refererPath) throws Exception {

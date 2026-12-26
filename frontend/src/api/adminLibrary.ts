@@ -5,6 +5,7 @@ import type {
   CourseView,
   FeedbackView,
   MaterialSummary,
+  PaidResourceView,
   SensitiveWord,
 } from './library'
 
@@ -104,4 +105,93 @@ export function fetchAdminFeedback(params: { status?: string; type?: string } = 
 
 export function handleFeedback(id: number, status: string, reply?: string): Promise<FeedbackView> {
   return post<FeedbackView>(`/admin/feedback/${id}/handle`, { status, reply })
+}
+
+// ---------- 开源资料抓取来源 ----------
+
+export interface ResourceSourceView {
+  id: number
+  name: string
+  sourceType: 'GITHUB_REPO' | 'GITHUB_SEARCH' | 'URL'
+  target: string
+  license?: string
+  enabled: number
+  autoApprove: number
+  maxItems: number
+  lastSyncAt?: string
+  lastResult?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface ResourceSourcePayload {
+  name: string
+  sourceType: 'GITHUB_REPO' | 'GITHUB_SEARCH' | 'URL'
+  target: string
+  license?: string
+  enabled: boolean
+  autoApprove: boolean
+  maxItems: number
+}
+
+export interface CrawlResult {
+  sources: number
+  created: number
+  skipped: number
+  failed: number
+  details: string[]
+}
+
+export function fetchResourceSources(): Promise<ResourceSourceView[]> {
+  return get<ResourceSourceView[]>('/admin/resource-sources')
+}
+
+export function createResourceSource(payload: ResourceSourcePayload): Promise<ResourceSourceView> {
+  return post<ResourceSourceView>('/admin/resource-sources', payload)
+}
+
+export function updateResourceSource(id: number, payload: ResourceSourcePayload): Promise<ResourceSourceView> {
+  return put<ResourceSourceView>(`/admin/resource-sources/${id}`, payload)
+}
+
+export function deleteResourceSource(id: number): Promise<void> {
+  return del<void>(`/admin/resource-sources/${id}`)
+}
+
+export function crawlAllSources(): Promise<CrawlResult> {
+  return post<CrawlResult>('/admin/resource-sources/crawl')
+}
+
+export function crawlSource(id: number): Promise<CrawlResult> {
+  return post<CrawlResult>(`/admin/resource-sources/${id}/crawl`)
+}
+
+// ---------- 正版/付费资源管理 ----------
+
+export interface PaidResourcePayload {
+  name: string
+  vendor?: string
+  description?: string
+  officialUrl: string
+  credentialType: 'LINK_ONLY' | 'PERSONAL_TOKEN'
+  verifyUrl?: string
+  requiresAccount: boolean
+  sortOrder?: number
+  status?: 'APPROVED' | 'HIDDEN'
+}
+
+export function fetchAdminPaidResources(): Promise<PaidResourceView[]> {
+  return get<PaidResourceView[]>('/admin/paid-resources')
+}
+
+export function createPaidResource(payload: PaidResourcePayload): Promise<PaidResourceView> {
+  return post<PaidResourceView>('/admin/paid-resources', payload)
+}
+
+export function updatePaidResource(id: number, payload: PaidResourcePayload): Promise<PaidResourceView> {
+  return put<PaidResourceView>(`/admin/paid-resources/${id}`, payload)
+}
+
+export function deletePaidResource(id: number): Promise<void> {
+  return del<void>(`/admin/paid-resources/${id}`)
 }

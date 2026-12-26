@@ -181,9 +181,9 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  // 登录后以日历为主要展示页面：已登录访问首页时直接进入日历
+  // 登录后以教务查询为主要页面：已登录访问首页时直接进入教务查询
   if (to.name === 'home' && getAccessToken()) {
-    return { name: 'calendar' }
+    return { name: 'jw' }
   }
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
   if (requiresAuth && !getAccessToken()) {

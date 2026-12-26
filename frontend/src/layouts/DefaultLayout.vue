@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import LoginPanel from '@/components/LoginPanel.vue'
 import { useNotifyStore } from '@/stores/notify'
 import { useUserStore } from '@/stores/user'
 
@@ -14,7 +15,6 @@ interface NavItem {
 
 const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
-  { label: '日历', to: '/calendar' },
   { label: '教务查询', to: '/jw' },
   { label: '课程资料库', to: '/library' },
   { label: '站内信', to: '/messages' },
@@ -27,7 +27,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const notifyStore = useNotifyStore()
 const drawerVisible = ref(false)
-// 首页（未登录落地页）不展示主导航行；登录后以日历为主要页面
+const loginDialogVisible = ref(false)
+// 首页（未登录落地页）不展示主导航行；登录后以教务查询为主要页面
 const isHomePage = computed(() => route.name === 'home')
 // 首页顶栏叠加在沉浸式 Hero 上：滚动前透明白字，滚动后恢复常规白底
 const homeScrolled = ref(false)
@@ -59,9 +60,19 @@ watch(
 
 function goLogin() {
   drawerVisible.value = false
-  // 登录后默认进入日历（主要展示页面）；从其他受保护页面跳转时保留原目标
-  const redirect = route.name === 'home' ? '/calendar' : route.fullPath
-  router.push({ name: 'login', query: { redirect } })
+  // 首页点击登录：当前页弹窗登录，不跳转新页面
+  if (route.name === 'home') {
+    loginDialogVisible.value = true
+    return
+  }
+  // 其他页面保留原目标页，登录后返回
+  router.push({ name: 'login', query: { redirect: route.fullPath } })
+}
+
+function onLoginSuccess() {
+  loginDialogVisible.value = false
+  // 登录后默认进入教务查询
+  router.push({ name: 'jw' })
 }
 
 function handleLogout() {
@@ -155,6 +166,10 @@ onUnmounted(() => {
         <span>© 2026</span>
       </div>
     </footer>
+
+    <el-dialog v-model="loginDialogVisible" title="登录" width="min(440px, 92vw)" destroy-on-close>
+      <LoginPanel @success="onLoginSuccess" />
+    </el-dialog>
 
     <el-drawer v-model="drawerVisible" direction="ltr" size="260px" title="导航">
       <nav class="drawer-nav" aria-label="移动端导航">

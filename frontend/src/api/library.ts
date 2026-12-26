@@ -36,6 +36,10 @@ export interface MaterialSummary {
   commentCount: number
   attachmentCount: number
   viewCount: number
+  origin?: 'USER' | 'CRAWLER'
+  sourceUrl?: string
+  sourceName?: string
+  license?: string
   createdAt: string
   updatedAt: string
 }
@@ -68,6 +72,10 @@ export interface MaterialDetail {
   myRating?: number
   attachments: AttachmentView[]
   comments: CommentView[]
+  origin?: 'USER' | 'CRAWLER'
+  sourceUrl?: string
+  sourceName?: string
+  license?: string
   createdAt: string
   updatedAt: string
 }
@@ -172,4 +180,57 @@ export function addComment(id: number, content: string, parentId?: number): Prom
 
 export function fetchMyFeedback(): Promise<FeedbackView[]> {
   return get<FeedbackView[]>('/feedback/mine')
+}
+
+// ---------- 正版/付费资源 ----------
+
+export interface PaidResourceView {
+  id: number
+  name: string
+  vendor?: string
+  description?: string
+  officialUrl: string
+  credentialType: 'LINK_ONLY' | 'PERSONAL_TOKEN'
+  verifyUrl?: string
+  requiresAccount: boolean
+  sortOrder?: number
+  status?: string
+}
+
+export interface CredentialStatus {
+  resourceId: number
+  linkOnly: boolean
+  bound: boolean
+  verified: boolean
+  hint?: string
+  verifiedAt?: string
+}
+
+export interface PaidAccessView {
+  resourceId: number
+  name: string
+  downloadUrl: string
+  credentialType: string
+  verified: boolean
+  message?: string
+}
+
+export function fetchPaidResources(): Promise<PaidResourceView[]> {
+  return get<PaidResourceView[]>('/public/paid-resources')
+}
+
+export function fetchCredentialStatus(resourceId: number): Promise<CredentialStatus> {
+  return get<CredentialStatus>(`/paid-resources/${resourceId}/credential`)
+}
+
+export function bindCredential(resourceId: number, credential: string): Promise<CredentialStatus> {
+  return post<CredentialStatus>(`/paid-resources/${resourceId}/credential`, { credential })
+}
+
+export function unbindCredential(resourceId: number): Promise<void> {
+  return del<void>(`/paid-resources/${resourceId}/credential`)
+}
+
+export function requestPaidAccess(resourceId: number): Promise<PaidAccessView> {
+  return post<PaidAccessView>(`/paid-resources/${resourceId}/access`)
 }

@@ -169,6 +169,11 @@ class ZfV9JwAdapterTest {
                     respond(exchange, 302, null, "JSESSIONID=sess2; Path=/");
                     return;
                 }
+                if ("need-captcha".equals(plain)) {
+                    respond(exchange, 200, "<html><p id=\"tips\" class=\"bg_danger\">请输入验证码后重试</p>"
+                            + "<input type=\"text\" name=\"yzm\"/></html>");
+                    return;
+                }
             } catch (Exception ignored) {
                 // 解密失败按登录失败处理
             }
@@ -320,6 +325,27 @@ class ZfV9JwAdapterTest {
         assertTrue(ex.getMessage().contains("教务账号或密码错误"));
         assertTrue(rows.isEmpty());
         assertFalse(adapter.isBound(USER_ID));
+    }
+
+    @Test
+    void bindWithCaptchaRequiredThrowsClearMessage() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> adapter.bind(USER_ID, ACCOUNT, "need-captcha"));
+
+        assertEquals(ErrorCode.BAD_REQUEST, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("验证码"));
+        assertTrue(rows.isEmpty());
+    }
+
+    @Test
+    void extractLoginTipsParsesRealZfFailurePage() {
+        String html = "<html><p id=\"tips\" class=\"bg_danger sl_danger\">"
+                + "<span class=\"glyphicon\"></span>用户名或密码不正确，请重新输入！</p></html>";
+        String tips = ZfV9JwAdapter.extractLoginTips(html);
+        assertEquals("用户名或密码不正确，请重新输入！", tips);
+        assertFalse(ZfV9JwAdapter.captchaRequired(html, tips));
+        assertTrue(ZfV9JwAdapter.captchaRequired("<input name=\"dlsfbxyzm\" value=\"1\">", ""));
+        assertFalse(ZfV9JwAdapter.captchaRequired("<input name=\"dlsfbxyzm\" value=\"0\">", ""));
     }
 
     @Test

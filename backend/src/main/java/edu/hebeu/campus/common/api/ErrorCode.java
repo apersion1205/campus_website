@@ -25,7 +25,8 @@ public enum ErrorCode {
 
     INTERNAL_ERROR(50001, "系统内部错误"),
     SSO_ERROR(50002, "统一身份认证失败"),
-    JW_UNAVAILABLE(50003, "教务系统暂不可用");
+    JW_UNAVAILABLE(50003, "教务系统暂不可用"),
+    EXTERNAL_UNAVAILABLE(50004, "外部服务暂不可用");
 
     private final int code;
     private final String message;

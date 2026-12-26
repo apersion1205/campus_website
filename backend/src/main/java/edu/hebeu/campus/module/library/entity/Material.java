@@ -20,6 +20,14 @@ public class Material {
     private String category;
     private Long courseId;
     private Long uploaderId;
+    /** USER 用户上传 / CRAWLER 开源抓取 */
+    private String origin;
+    /** 外部来源原始链接（抓取去重） */
+    private String sourceUrl;
+    /** 外部来源名称（如 GitHub 仓库） */
+    private String sourceName;
+    /** 开源许可证（SPDX 标识） */
+    private String license;
     /** PENDING / APPROVED / REJECTED / HIDDEN */
     private String status;
     private String reviewRemark;

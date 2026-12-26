@@ -4,7 +4,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import * as adminLib from '@/api/adminLibrary'
-import type { CommentView, CourseView, FeedbackView, MaterialSummary, SensitiveWord } from '@/api/library'
+import type { ResourceSourceView } from '@/api/adminLibrary'
+import type { CommentView, CourseView, FeedbackView, MaterialSummary, PaidResourceView, SensitiveWord } from '@/api/library'
 
 const router = useRouter()
 const tab = ref('materials')
@@ -221,6 +222,216 @@ async function removeWord(row: SensitiveWord) {
   }
 }
 
+// ---------- 开源资料抓取来源 ----------
+const sources = ref<ResourceSourceView[]>([])
+const sourceLoading = ref(false)
+const crawlingAll = ref(false)
+const sourceDialog = reactive({
+  visible: false,
+  saving: false,
+  editingId: null as number | null,
+  form: {
+    name: '',
+    sourceType: 'GITHUB_REPO' as 'GITHUB_REPO' | 'GITHUB_SEARCH' | 'URL',
+    target: '',
+    license: '',
+    enabled: true,
+    autoApprove: true,
+    maxItems: 6,
+  },
+})
+
+async function loadSources() {
+  sourceLoading.value = true
+  try {
+    sources.value = await adminLib.fetchResourceSources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加载抓取来源失败')
+  } finally {
+    sourceLoading.value = false
+  }
+}
+
+function openSource(row?: ResourceSourceView) {
+  sourceDialog.editingId = row?.id ?? null
+  Object.assign(sourceDialog.form, {
+    name: row?.name ?? '',
+    sourceType: (row?.sourceType as 'GITHUB_REPO' | 'GITHUB_SEARCH' | 'URL') ?? 'GITHUB_REPO',
+    target: row?.target ?? '',
+    license: row?.license ?? '',
+    enabled: row ? row.enabled === 1 : true,
+    autoApprove: row ? row.autoApprove === 1 : true,
+    maxItems: row?.maxItems ?? 6,
+  })
+  sourceDialog.visible = true
+}
+
+async function submitSource() {
+  if (!sourceDialog.form.name.trim() || !sourceDialog.form.target.trim()) {
+    ElMessage.warning('请填写来源名称与目标')
+    return
+  }
+  sourceDialog.saving = true
+  try {
+    const payload: adminLib.ResourceSourcePayload = {
+      name: sourceDialog.form.name.trim(),
+      sourceType: sourceDialog.form.sourceType,
+      target: sourceDialog.form.target.trim(),
+      license: sourceDialog.form.license.trim() || undefined,
+      enabled: sourceDialog.form.enabled,
+      autoApprove: sourceDialog.form.autoApprove,
+      maxItems: sourceDialog.form.maxItems,
+    }
+    if (sourceDialog.editingId) await adminLib.updateResourceSource(sourceDialog.editingId, payload)
+    else await adminLib.createResourceSource(payload)
+    ElMessage.success('已保存')
+    sourceDialog.visible = false
+    await loadSources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '保存失败')
+  } finally {
+    sourceDialog.saving = false
+  }
+}
+
+async function removeSource(row: ResourceSourceView) {
+  try {
+    await ElMessageBox.confirm(`确定删除抓取来源「${row.name}」吗？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await adminLib.deleteResourceSource(row.id)
+    ElMessage.success('已删除')
+    await loadSources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '删除失败')
+  }
+}
+
+function showCrawlResult(result: adminLib.CrawlResult) {
+  const summary = `新增 ${result.created} 条，跳过 ${result.skipped} 条，失败 ${result.failed} 条`
+  if (result.failed > 0) {
+    ElMessage.warning(`同步完成：${summary}`)
+  } else {
+    ElMessage.success(`同步完成：${summary}`)
+  }
+}
+
+async function crawlAll() {
+  crawlingAll.value = true
+  try {
+    const result = await adminLib.crawlAllSources()
+    showCrawlResult(result)
+    await loadSources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '触发同步失败')
+  } finally {
+    crawlingAll.value = false
+  }
+}
+
+async function crawlOne(row: ResourceSourceView) {
+  try {
+    const result = await adminLib.crawlSource(row.id)
+    showCrawlResult(result)
+    await loadSources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '触发同步失败')
+  }
+}
+
+// ---------- 正版/付费资源管理 ----------
+const paidResources = ref<PaidResourceView[]>([])
+const paidDialog = reactive({
+  visible: false,
+  saving: false,
+  editingId: null as number | null,
+  form: {
+    name: '',
+    vendor: '',
+    description: '',
+    officialUrl: '',
+    credentialType: 'LINK_ONLY' as 'LINK_ONLY' | 'PERSONAL_TOKEN',
+    verifyUrl: '',
+    requiresAccount: true,
+    sortOrder: 0,
+    status: 'APPROVED' as 'APPROVED' | 'HIDDEN',
+  },
+})
+
+async function loadPaidResources() {
+  try {
+    paidResources.value = await adminLib.fetchAdminPaidResources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加载正版资源失败')
+  }
+}
+
+function openPaid(row?: PaidResourceView) {
+  paidDialog.editingId = row?.id ?? null
+  Object.assign(paidDialog.form, {
+    name: row?.name ?? '',
+    vendor: row?.vendor ?? '',
+    description: row?.description ?? '',
+    officialUrl: row?.officialUrl ?? '',
+    credentialType: (row?.credentialType as 'LINK_ONLY' | 'PERSONAL_TOKEN') ?? 'LINK_ONLY',
+    verifyUrl: row?.verifyUrl ?? '',
+    requiresAccount: row?.requiresAccount ?? true,
+    sortOrder: row?.sortOrder ?? 0,
+    status: (row?.status as 'APPROVED' | 'HIDDEN') ?? 'APPROVED',
+  })
+  paidDialog.visible = true
+}
+
+async function submitPaid() {
+  if (!paidDialog.form.name.trim() || !paidDialog.form.officialUrl.trim()) {
+    ElMessage.warning('请填写名称与官方链接')
+    return
+  }
+  if (paidDialog.form.credentialType === 'PERSONAL_TOKEN' && !paidDialog.form.verifyUrl.trim()) {
+    ElMessage.warning('个人令牌类型必须填写官方校验接口')
+    return
+  }
+  paidDialog.saving = true
+  try {
+    const payload: adminLib.PaidResourcePayload = {
+      name: paidDialog.form.name.trim(),
+      vendor: paidDialog.form.vendor.trim() || undefined,
+      description: paidDialog.form.description.trim() || undefined,
+      officialUrl: paidDialog.form.officialUrl.trim(),
+      credentialType: paidDialog.form.credentialType,
+      verifyUrl: paidDialog.form.credentialType === 'PERSONAL_TOKEN' ? paidDialog.form.verifyUrl.trim() : undefined,
+      requiresAccount: paidDialog.form.requiresAccount,
+      sortOrder: paidDialog.form.sortOrder,
+      status: paidDialog.form.status,
+    }
+    if (paidDialog.editingId) await adminLib.updatePaidResource(paidDialog.editingId, payload)
+    else await adminLib.createPaidResource(payload)
+    ElMessage.success('已保存')
+    paidDialog.visible = false
+    await loadPaidResources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '保存失败')
+  } finally {
+    paidDialog.saving = false
+  }
+}
+
+async function removePaid(row: PaidResourceView) {
+  try {
+    await ElMessageBox.confirm(`确定删除正版资源「${row.name}」吗？`, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await adminLib.deletePaidResource(row.id)
+    ElMessage.success('已删除')
+    await loadPaidResources()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '删除失败')
+  }
+}
 function openMaterial(id: number) {
   router.push({ name: 'material-detail', params: { id } })
 }
@@ -231,6 +442,8 @@ onMounted(() => {
   void loadFeedback()
   void loadCourses()
   void loadWords()
+  void loadSources()
+  void loadPaidResources()
 })
 </script>
 
@@ -238,7 +451,7 @@ onMounted(() => {
   <div>
     <header class="page-head">
       <h1>资料库管理</h1>
-      <p>资料审核、评论审核、反馈处理、课程管理与敏感词维护。</p>
+      <p>资料审核、评论审核、反馈处理、课程管理、开源抓取来源、正版资源与敏感词维护。</p>
     </header>
 
     <el-tabs v-model="tab">
@@ -374,6 +587,67 @@ onMounted(() => {
         </el-table>
       </el-tab-pane>
 
+      <el-tab-pane label="开源抓取" name="sources">
+        <div class="filter-row">
+          <el-button type="primary" :loading="crawlingAll" @click="crawlAll">立即同步全部来源</el-button>
+          <el-button @click="openSource()">新增来源</el-button>
+          <el-button @click="loadSources">刷新</el-button>
+          <span class="hint">仅抓取 MIT / Apache-2.0 / CC-BY 等开放许可的 Markdown 与 PDF；每 6 小时自动增量同步</span>
+        </div>
+        <el-table v-loading="sourceLoading" :data="sources" empty-text="暂无抓取来源">
+          <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+          <el-table-column label="类型" width="130">
+            <template #default="{ row }">
+              {{ row.sourceType === 'GITHUB_REPO' ? 'GitHub 仓库' : row.sourceType === 'GITHUB_SEARCH' ? 'GitHub 搜索' : '白名单直链' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="target" label="目标" min-width="200" show-overflow-tooltip />
+          <el-table-column label="状态" width="80">
+            <template #default="{ row }">
+              <el-tag :type="row.enabled === 1 ? 'success' : 'info'" effect="plain">{{ row.enabled === 1 ? '启用' : '停用' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="maxItems" label="单次上限" width="90" />
+          <el-table-column prop="lastSyncAt" label="最近同步" width="160" />
+          <el-table-column prop="lastResult" label="最近结果" min-width="160" show-overflow-tooltip />
+          <el-table-column label="操作" width="190" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="crawlOne(row)">同步</el-button>
+              <el-button link type="primary" @click="openSource(row)">编辑</el-button>
+              <el-button link type="danger" @click="removeSource(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="正版资源" name="paid">
+        <div class="filter-row">
+          <el-button type="primary" @click="openPaid()">新增正版资源</el-button>
+          <el-button @click="loadPaidResources">刷新</el-button>
+          <span class="hint">仅提供官方入口；PERSONAL_TOKEN 需配置官方校验接口（GET + Authorization: Bearer）</span>
+        </div>
+        <el-table :data="paidResources" empty-text="暂无正版资源">
+          <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
+          <el-table-column prop="vendor" label="厂商" width="100" />
+          <el-table-column label="类型" width="120">
+            <template #default="{ row }">{{ row.credentialType === 'PERSONAL_TOKEN' ? '个人令牌' : '官方链接' }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="80">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'APPROVED' ? 'success' : 'info'" effect="plain">{{ row.status === 'APPROVED' ? '上架' : '隐藏' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="sortOrder" label="排序" width="70" />
+          <el-table-column prop="officialUrl" label="官方链接" min-width="200" show-overflow-tooltip />
+          <el-table-column label="操作" width="120" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openPaid(row)">编辑</el-button>
+              <el-button link type="danger" @click="removePaid(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
       <el-tab-pane label="敏感词" name="words">
         <div class="filter-row">
           <el-input v-model="newWord" placeholder="输入敏感词" maxlength="64" style="max-width: 240px" @keyup.enter="addWord" />
@@ -408,6 +682,78 @@ onMounted(() => {
       <template #footer>
         <el-button @click="courseDialog.visible = false">取消</el-button>
         <el-button type="primary" :loading="courseDialog.saving" @click="submitCourse">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 抓取来源弹窗 -->
+    <el-dialog v-model="sourceDialog.visible" :title="sourceDialog.editingId ? '编辑抓取来源' : '新增抓取来源'" width="min(560px, 92vw)">
+      <el-form label-position="top">
+        <el-form-item label="来源名称" required><el-input v-model="sourceDialog.form.name" maxlength="64" /></el-form-item>
+        <el-form-item label="来源类型" required>
+          <el-select v-model="sourceDialog.form.sourceType" style="width: 100%">
+            <el-option label="GitHub 仓库（owner/repo）" value="GITHUB_REPO" />
+            <el-option label="GitHub 搜索（仅开放许可仓库）" value="GITHUB_SEARCH" />
+            <el-option label="白名单直链（Markdown / PDF）" value="URL" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标" required>
+          <el-input
+            v-model="sourceDialog.form.target"
+            type="textarea"
+            :rows="2"
+            maxlength="512"
+            :placeholder="sourceDialog.form.sourceType === 'GITHUB_REPO' ? '如 Snailclimb/JavaGuide' : sourceDialog.form.sourceType === 'GITHUB_SEARCH' ? '如 computer science notes in:name,description stars:>500 license:mit' : 'https://example.com/docs/readme.md'"
+          />
+        </el-form-item>
+        <el-form-item label="许可证说明（白名单直链建议填写）"><el-input v-model="sourceDialog.form.license" maxlength="64" placeholder="如 MIT / CC-BY-4.0" /></el-form-item>
+        <div class="form-row">
+          <el-form-item label="单次同步上限"><el-input-number v-model="sourceDialog.form.maxItems" :min="1" :max="50" style="width: 100%" /></el-form-item>
+          <el-form-item label="自动发布">
+            <el-switch v-model="sourceDialog.form.autoApprove" />
+          </el-form-item>
+          <el-form-item label="启用">
+            <el-switch v-model="sourceDialog.form.enabled" />
+          </el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="sourceDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="sourceDialog.saving" @click="submitSource">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 正版资源弹窗 -->
+    <el-dialog v-model="paidDialog.visible" :title="paidDialog.editingId ? '编辑正版资源' : '新增正版资源'" width="min(560px, 92vw)">
+      <el-form label-position="top">
+        <div class="form-row">
+          <el-form-item label="名称" required><el-input v-model="paidDialog.form.name" maxlength="128" /></el-form-item>
+          <el-form-item label="厂商/平台"><el-input v-model="paidDialog.form.vendor" maxlength="128" /></el-form-item>
+        </div>
+        <el-form-item label="简介与授权说明"><el-input v-model="paidDialog.form.description" type="textarea" :rows="3" maxlength="1000" /></el-form-item>
+        <el-form-item label="官方页面（购买/下载/登录入口）" required><el-input v-model="paidDialog.form.officialUrl" maxlength="512" /></el-form-item>
+        <el-form-item label="凭证类型">
+          <el-radio-group v-model="paidDialog.form.credentialType">
+            <el-radio-button value="LINK_ONLY">官方链接</el-radio-button>
+            <el-radio-button value="PERSONAL_TOKEN">个人令牌（官方 API 校验）</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="paidDialog.form.credentialType === 'PERSONAL_TOKEN'" label="官方凭证校验接口（GET，Authorization: Bearer <令牌>，2xx 视为有效）" required>
+          <el-input v-model="paidDialog.form.verifyUrl" maxlength="512" />
+        </el-form-item>
+        <div class="form-row">
+          <el-form-item label="需本人已购账号"><el-switch v-model="paidDialog.form.requiresAccount" /></el-form-item>
+          <el-form-item label="排序"><el-input-number v-model="paidDialog.form.sortOrder" :min="0" /></el-form-item>
+          <el-form-item label="状态">
+            <el-radio-group v-model="paidDialog.form.status">
+              <el-radio-button value="APPROVED">上架</el-radio-button>
+              <el-radio-button value="HIDDEN">隐藏</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="paidDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="paidDialog.saving" @click="submitPaid">保存</el-button>
       </template>
     </el-dialog>
 

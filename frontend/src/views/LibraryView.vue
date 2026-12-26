@@ -12,7 +12,9 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 
-const tab = ref<'courses' | 'resources' | 'mine'>((route.query.tab as 'courses' | 'resources' | 'mine') || 'courses')
+const tab = ref<'courses' | 'resources' | 'paid' | 'mine'>(
+  (['courses', 'resources', 'paid', 'mine'].includes(String(route.query.tab)) ? (route.query.tab as 'courses' | 'resources' | 'paid' | 'mine') : 'courses'),
+)
 
 // ---------- 课程 ----------
 const courseQuery = reactive({ keyword: '', teacher: '', year: undefined as number | undefined })
@@ -74,6 +76,110 @@ async function loadMine() {
 
 const uploadVisible = ref(false)
 
+// ---------- 正版/付费资源 ----------
+const paidResources = ref<lib.PaidResourceView[]>([])
+const paidLoading = ref(false)
+const credentialStatuses = reactive<Record<number, lib.CredentialStatus>>({})
+const bindDialog = reactive({
+  visible: false,
+  saving: false,
+  resource: null as lib.PaidResourceView | null,
+  credential: '',
+})
+
+async function loadPaid() {
+  paidLoading.value = true
+  try {
+    paidResources.value = await lib.fetchPaidResources()
+    if (userStore.isLoggedIn) {
+      await Promise.all(
+        paidResources.value
+          .filter((r) => r.credentialType === 'PERSONAL_TOKEN')
+          .map(async (r) => {
+            try {
+              credentialStatuses[r.id] = await lib.fetchCredentialStatus(r.id)
+            } catch {
+              // 忽略单条状态加载失败
+            }
+          }),
+      )
+    }
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '加载正版资源失败')
+  } finally {
+    paidLoading.value = false
+  }
+}
+
+function openOfficial(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+async function downloadPaid(item: lib.PaidResourceView) {
+  if (item.credentialType === 'LINK_ONLY') {
+    openOfficial(item.officialUrl)
+    return
+  }
+  if (!userStore.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: '/library?tab=paid' } })
+    return
+  }
+  try {
+    const access = await lib.requestPaidAccess(item.id)
+    ElMessage.success(access.message || '校验通过，即将前往官方页面')
+    openOfficial(access.downloadUrl || item.officialUrl)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '获取下载入口失败')
+  }
+}
+
+function openBind(item: lib.PaidResourceView) {
+  if (!userStore.isLoggedIn) {
+    router.push({ name: 'login', query: { redirect: '/library?tab=paid' } })
+    return
+  }
+  bindDialog.resource = item
+  bindDialog.credential = ''
+  bindDialog.visible = true
+}
+
+async function submitBind() {
+  if (!bindDialog.resource) return
+  if (!bindDialog.credential.trim()) {
+    ElMessage.warning('请输入本人账号的个人令牌或授权码')
+    return
+  }
+  bindDialog.saving = true
+  try {
+    credentialStatuses[bindDialog.resource.id] = await lib.bindCredential(
+      bindDialog.resource.id,
+      bindDialog.credential.trim(),
+    )
+    bindDialog.credential = ''
+    bindDialog.visible = false
+    ElMessage.success('凭证已通过官方接口校验并加密保存')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '凭证校验失败')
+  } finally {
+    bindDialog.saving = false
+  }
+}
+
+async function unbindPaid(item: lib.PaidResourceView) {
+  try {
+    await ElMessageBox.confirm(`确定解绑「${item.name}」的个人凭证吗？`, '解绑确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await lib.unbindCredential(item.id)
+    credentialStatuses[item.id] = { resourceId: item.id, linkOnly: false, bound: false, verified: false }
+    ElMessage.success('已解绑')
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '解绑失败')
+  }
+}
+
 function openUpload() {
   if (!userStore.isLoggedIn) {
     router.push({ name: 'login', query: { redirect: '/library?tab=resources' } })
@@ -120,12 +226,14 @@ function searchResources() {
 
 function onTabChange(name: string | number) {
   if (name === 'mine') void loadMine()
+  if (name === 'paid') void loadPaid()
 }
 
 onMounted(() => {
   void loadCourses()
   void loadResources()
   void loadMine()
+  if (tab.value === 'paid') void loadPaid()
 })
 
 watch(tab, (value) => {
@@ -139,10 +247,6 @@ watch(tab, (value) => {
       <header class="page-head">
         <h1>课程资料库</h1>
         <p>沉淀计算机相关课程的学习资料与笔记，支持 Markdown 与附件；资源分享可全文检索标题与正文。</p>
-        <div class="sub-links">
-          <router-link :to="{ name: 'platforms' }" class="sub-link">学习平台 ›</router-link>
-          <router-link :to="{ name: 'notices' }" class="sub-link">通知公告 ›</router-link>
-        </div>
       </header>
 
       <el-tabs v-model="tab" @tab-change="onTabChange">
@@ -190,6 +294,8 @@ watch(tab, (value) => {
               <div class="material-card__main">
                 <h3>{{ item.title }}</h3>
                 <p class="material-card__meta">
+                  <el-tag v-if="item.origin === 'CRAWLER'" size="small" type="success" effect="plain">开源同步</el-tag>
+                  <el-tag v-if="item.license" size="small" effect="plain">{{ item.license }}</el-tag>
                   上传者 {{ item.uploaderNickname }} · 更新于 {{ item.updatedAt.slice(0, 10) }} · 浏览 {{ item.viewCount }}
                   <template v-if="item.attachmentCount"> · 附件 {{ item.attachmentCount }}</template>
                 </p>
@@ -210,6 +316,38 @@ watch(tab, (value) => {
             class="pager"
             @current-change="loadResources"
           />
+        </el-tab-pane>
+
+        <!-- 正版/付费资源 -->
+        <el-tab-pane label="正版软件/付费资源" name="paid">
+          <p class="paid-tip">
+            平台仅提供官方入口，不保存第三方账号密码、不代理下载付费软件。需使用本人已购账号的资源，请前往官网登录后下载；
+            若平台提供官方个人令牌校验接口，可绑定令牌后快速跳转官方下载页。
+          </p>
+          <div v-loading="paidLoading" class="paid-grid">
+            <article v-for="item in paidResources" :key="item.id" class="paid-card">
+              <div class="paid-card__head">
+                <h3>{{ item.name }}</h3>
+                <el-tag v-if="item.requiresAccount" size="small" type="warning" effect="plain">需本人账号</el-tag>
+                <el-tag v-else size="small" type="success" effect="plain">公开可用</el-tag>
+              </div>
+              <p class="paid-card__vendor">{{ item.vendor || '官方资源' }}</p>
+              <p class="paid-card__desc">{{ item.description || '请前往官方页面查看详情与授权说明。' }}</p>
+              <div class="paid-card__actions">
+                <el-button type="primary" size="small" @click="downloadPaid(item)">
+                  {{ item.credentialType === 'PERSONAL_TOKEN' && credentialStatuses[item.id]?.verified ? '前往官方下载' : '前往官方页面' }}
+                </el-button>
+                <template v-if="item.credentialType === 'PERSONAL_TOKEN'">
+                  <el-tag v-if="credentialStatuses[item.id]?.verified" size="small" type="success">
+                    已校验 {{ credentialStatuses[item.id]?.hint }}
+                  </el-tag>
+                  <el-button v-else size="small" @click="openBind(item)">绑定个人令牌</el-button>
+                  <el-button link type="danger" size="small" @click="unbindPaid(item)">解绑</el-button>
+                </template>
+              </div>
+            </article>
+            <p v-if="!paidLoading && paidResources.length === 0" class="empty-tip">暂无正版资源</p>
+          </div>
         </el-tab-pane>
 
         <!-- 我的上传 -->
@@ -244,6 +382,24 @@ watch(tab, (value) => {
     </div>
 
     <UploadMaterialDialog v-model="uploadVisible" category="RESOURCE" @uploaded="loadResources" />
+
+    <el-dialog v-model="bindDialog.visible" title="绑定本人已购账号的个人令牌" width="min(520px, 92vw)">
+      <p class="paid-tip">
+        「{{ bindDialog.resource?.name }}」需要校验你本人的已购账号。请填写该平台官方提供的个人访问令牌/授权码，
+        <strong>不要填写账号密码</strong>；后端会先调用官方接口校验，通过后使用 AES-GCM 加密保存，仅用于获取官方下载入口。
+      </p>
+      <el-input
+        v-model="bindDialog.credential"
+        type="password"
+        show-password
+        maxlength="4096"
+        placeholder="粘贴官方个人令牌 / 授权码"
+      />
+      <template #footer>
+        <el-button @click="bindDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="bindDialog.saving" @click="submitBind">校验并绑定</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -399,14 +555,65 @@ watch(tab, (value) => {
   }
 }
 
-.sub-links {
-  display: flex;
-  gap: 14px;
-  margin-top: 6px;
+.paid-tip {
+  margin: 0 0 12px;
+  color: var(--campus-text-secondary);
   font-size: 13px;
+  line-height: 1.6;
 }
 
-.sub-link {
-  color: var(--campus-primary);
+.paid-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 60px;
+}
+
+.paid-card {
+  padding: 16px;
+  border: 1px solid var(--campus-border);
+  border-radius: var(--campus-radius);
+  background: var(--campus-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paid-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.paid-card__head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.paid-card__vendor {
+  margin: 0;
+  color: var(--campus-text-secondary);
+  font-size: 12px;
+}
+
+.paid-card__desc {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.paid-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+@media (max-width: 720px) {
+  .paid-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

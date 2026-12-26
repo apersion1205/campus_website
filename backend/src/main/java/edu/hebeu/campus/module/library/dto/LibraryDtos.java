@@ -45,6 +45,7 @@ public final class LibraryDtos {
                                   Long uploaderId, String uploaderNickname, String status, String reviewRemark,
                                   BigDecimal ratingAvg, Integer ratingCount, Integer commentCount,
                                   Integer attachmentCount, Integer viewCount,
+                                  String origin, String sourceUrl, String sourceName, String license,
                                   LocalDateTime createdAt, LocalDateTime updatedAt) {
     }
 
@@ -56,6 +57,7 @@ public final class LibraryDtos {
                                  String courseName, Long uploaderId, String uploaderNickname, String status,
                                  BigDecimal ratingAvg, Integer ratingCount, Integer commentCount, Integer viewCount,
                                  Integer myRating, List<AttachmentView> attachments, List<CommentView> comments,
+                                 String origin, String sourceUrl, String sourceName, String license,
                                  LocalDateTime createdAt, LocalDateTime updatedAt) {
     }
 

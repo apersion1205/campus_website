@@ -36,9 +36,9 @@ function resolveRedirect(): string {
   const redirect =
     typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
       ? route.query.redirect
-      : '/calendar'
-  // 登录成功后默认进入日历（主要展示页面）
-  return redirect === '/' ? '/calendar' : redirect
+      : '/jw'
+  // 登录成功后默认进入教务查询
+  return redirect === '/' ? '/jw' : redirect
 }
 
 async function handleJwLogin() {
