@@ -24,8 +24,9 @@ public final class ZfV9Parser {
 
     private static final Pattern RANGE = Pattern.compile("(\\d{1,2})\\s*[-~－—]\\s*(\\d{1,2})");
     private static final Pattern NUMBER = Pattern.compile("\\d{1,3}");
+    // 真实正方 kssj 形如 "2026-09-08(14:00-15:50)"，兼容空格、括号、中文日期等写法
     private static final Pattern EXAM_TIME_FULL = Pattern.compile(
-            "(\\d{4})[-/年](\\d{1,2})[-/月](\\d{1,2})日?\\s*(\\d{1,2})[:：时](\\d{2})\\s*(?:[-~－—至到]\\s*(\\d{1,2})[:：时](\\d{2}))?");
+            "(\\d{4})[-/年](\\d{1,2})[-/月](\\d{1,2})日?\\s*[（(]?\\s*(\\d{1,2})[:：时](\\d{2})\\s*(?:[-~－—至到]\\s*(\\d{1,2})[:：时](\\d{2}))?");
     private static final Pattern EXAM_TIME_ONLY_TIME = Pattern.compile(
             "(\\d{1,2})[:：](\\d{2})\\s*[-~－—至到]\\s*(\\d{1,2})[:：](\\d{2})");
 
@@ -50,7 +51,7 @@ public final class ZfV9Parser {
             }
             String teacher = text(item, "xm", "jsxm");
             String location = text(item, "cdmc");
-            Integer weekday = toInt(text(item, "day", "xqj"));
+            Integer weekday = parseWeekday(item);
             if (weekday == null || weekday < 1 || weekday > 7) {
                 continue;
             }
@@ -71,7 +72,37 @@ public final class ZfV9Parser {
         return result;
     }
 
-    /** 解析周次文本，如 "1-16周"、"1-8(单)"、"1-4周,6-8周"；无法解析时回退 1-16 周 */
+    /**
+     * 解析星期几：真实正方课表返回 xqj（1-7，星期几）与 day（日期中的"日"，如 26，不是星期）。
+     * 优先 xqj，其次 xqjmc（"星期一"），最后才兼容旧格式的 day（仅当取值在 1-7 之间）。
+     */
+    public static Integer parseWeekday(JsonNode item) {
+        Integer weekday = toInt(text(item, "xqj"));
+        if (weekday != null && weekday >= 1 && weekday <= 7) {
+            return weekday;
+        }
+        String name = text(item, "xqjmc");
+        if (name != null) {
+            Integer fromName = weekdayFromName(name);
+            if (fromName != null) {
+                return fromName;
+            }
+        }
+        Integer day = toInt(text(item, "day"));
+        return day != null && day >= 1 && day <= 7 ? day : null;
+    }
+
+    private static Integer weekdayFromName(String name) {
+        String[] names = {"一", "二", "三", "四", "五", "六", "日"};
+        for (int i = 0; i < names.length; i++) {
+            if (name.contains(names[i]) || name.contains(String.valueOf(i + 1))) {
+                return i + 1;
+            }
+        }
+        return null;
+    }
+
+    /** 解析周次文本，如 "1-16周"、"1-8(单)"、"1-4周,6-8周"、"第5周"；无法解析时回退 1-16 周 */
     public static int[] parseWeekRange(String zcd) {
         int start = 1;
         int end = 16;
@@ -216,6 +247,9 @@ public final class ZfV9Parser {
             String cdmc = text(item, "cdmc");
             String cdbh = text(item, "cdbh");
             String cdjc = text(item, "cdjc");
+            if ("无简称".equals(cdjc)) {
+                cdjc = null;
+            }
             String location = joinNonBlank(" ", cdmc != null ? cdmc : cdbh, cdmc != null ? cdjc : null);
             String jwId = "zf-exam-" + hash16(courseName + "|" + kssj + "|" + nullToEmpty(location));
             String remark = ksmc != null ? "正方教务导入：" + ksmc : "正方教务导入";

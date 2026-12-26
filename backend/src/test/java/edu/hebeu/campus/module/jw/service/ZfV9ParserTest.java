@@ -104,6 +104,65 @@ class ZfV9ParserTest {
     }
 
     @Test
+    void parseTimetablePrefersXqjOverDateDayFromRealResponse() throws Exception {
+        // 真实正方返回同时含 xqj（星期几）与 day（日期中的"日"，如 26），必须用 xqj
+        String json = """
+                {"kbList": [
+                  {"kcmc": "自然语言处理", "xm": "杜胜雪", "cdmc": "J01东526", "xqj": "1", "day": "26",
+                   "xqjmc": "星期一", "jcs": "5-6", "zcd": "1-4周", "xf": "2", "khfsmc": "考查",
+                   "kcxszc": "理论:18,实验:14", "jxb_id": "J001", "kch_id": "C001"},
+                  {"kcmc": "深度学习", "xm": "苗长胜", "cdmc": "未排地点", "xqj": "2", "day": "26",
+                   "jcs": "9-10", "zcd": "第5周", "khfsmc": "未安排", "jxb_id": "J002", "kch_id": "C002"}
+                ]}
+                """;
+        List<JwCourse> courses = ZfV9Parser.parseTimetable(mapper.readTree(json));
+
+        assertEquals(2, courses.size());
+        JwCourse first = courses.get(0);
+        assertEquals("自然语言处理", first.name());
+        assertEquals(1, first.weekday());
+        assertEquals(5, first.startSection());
+        assertEquals(6, first.endSection());
+        assertEquals("ASSESS", first.assessmentType());
+        JwCourse second = courses.get(1);
+        assertEquals("深度学习", second.name());
+        assertEquals(2, second.weekday());
+        assertEquals(9, second.startSection());
+        assertEquals(10, second.endSection());
+        assertEquals(5, second.startWeek());
+        assertEquals(5, second.endWeek());
+        assertEquals("未排地点", second.location());
+    }
+
+    @Test
+    void parseExamTimeSupportsRealParenthesizedFormat() {
+        LocalDateTime[] time = ZfV9Parser.parseExamTime("2026-09-08(14:00-15:50)");
+        assertNotNull(time);
+        assertEquals(LocalDateTime.of(2026, 9, 8, 14, 0), time[0]);
+        assertEquals(LocalDateTime.of(2026, 9, 8, 15, 50), time[1]);
+    }
+
+    @Test
+    void parseExamsHandlesRealResponseAndDropsPlaceholderAbbreviation() throws Exception {
+        String json = """
+                {"items": [
+                  {"xh_id": "230210207", "kcmc": "计算机网络", "ksmc": "（新校区）2026-2027第一学期补考",
+                   "kssj": "2026-09-08(14:00-15:50)", "cdmc": "J01西106", "cdjc": "无简称",
+                   "kch": "F021042151", "xnm": "2026", "xqm": "3"}
+                ]}
+                """;
+        List<JwExam> exams = ZfV9Parser.parseExams(mapper.readTree(json));
+
+        assertEquals(1, exams.size());
+        JwExam exam = exams.get(0);
+        assertEquals("计算机网络 补考", exam.title());
+        assertEquals("MAKEUP", exam.eventType());
+        assertEquals("J01西106", exam.location());
+        assertEquals(LocalDateTime.of(2026, 9, 8, 14, 0), exam.startTime());
+        assertEquals(LocalDateTime.of(2026, 9, 8, 15, 50), exam.endTime());
+    }
+
+    @Test
     void parseTimetableReturnsEmptyForMissingList() throws Exception {
         assertTrue(ZfV9Parser.parseTimetable(mapper.readTree("{}")).isEmpty());
         assertTrue(ZfV9Parser.parseTimetable(null).isEmpty());

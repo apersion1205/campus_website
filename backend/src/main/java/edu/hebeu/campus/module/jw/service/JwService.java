@@ -119,8 +119,73 @@ public class JwService {
     }
 
     public List<JwGrade> grades(Long userId, Integer xnm, Integer xqm) {
+        return grades(userId, xnm, xqm, null);
+    }
+
+    /**
+     * 成绩查询，支持按成绩排序：sort 取值 default（默认顺序）/ score_desc（成绩从高到低）/ score_asc（成绩从低到高）。
+     * 真实教务按其排序参数返回，同时在本地按数值成绩兜底排序（"优秀/良好/中等/及格/不及格"按等级折算）。
+     */
+    public List<JwGrade> grades(Long userId, Integer xnm, Integer xqm, String sort) {
         checkTerm(xnm, xqm);
-        return xnm == null ? adapter.fetchGrades(userId) : adapter.fetchGrades(userId, xnm, xqm);
+        String order = normalizeGradeSort(sort);
+        List<JwGrade> list;
+        if (order == null) {
+            list = xnm == null ? adapter.fetchGrades(userId) : adapter.fetchGrades(userId, xnm, xqm);
+        } else {
+            list = xnm == null
+                    ? adapter.fetchGrades(userId, null, null, "cj", order)
+                    : adapter.fetchGrades(userId, xnm, xqm, "cj", order);
+        }
+        if (order == null) {
+            return list;
+        }
+        List<JwGrade> sorted = new java.util.ArrayList<>(list);
+        java.util.Comparator<JwGrade> comparator = java.util.Comparator.comparingDouble(g -> scoreValue(g.score()));
+        if ("desc".equals(order)) {
+            comparator = comparator.reversed();
+        }
+        sorted.sort(comparator);
+        return sorted;
+    }
+
+    private static String normalizeGradeSort(String sort) {
+        if (sort == null || sort.isBlank() || "default".equalsIgnoreCase(sort)) {
+            return null;
+        }
+        return switch (sort.trim().toLowerCase()) {
+            case "score_desc", "desc" -> "desc";
+            case "score_asc", "asc" -> "asc";
+            default -> throw new BusinessException(ErrorCode.BAD_REQUEST, "排序参数不合法（可选 score_desc / score_asc）");
+        };
+    }
+
+    private static double scoreValue(String score) {
+        if (score == null || score.isBlank()) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        String value = score.trim();
+        try {
+            return Double.parseDouble(value);
+        } catch (NumberFormatException ignored) {
+            // 等级制成绩折算
+        }
+        if (value.contains("优秀")) {
+            return 95;
+        }
+        if (value.contains("良好")) {
+            return 85;
+        }
+        if (value.contains("中等")) {
+            return 75;
+        }
+        if (value.contains("及格")) {
+            return 65;
+        }
+        if (value.contains("不及格")) {
+            return 50;
+        }
+        return Double.NEGATIVE_INFINITY;
     }
 
     public List<JwCourse> timetable(Long userId, Integer xnm, Integer xqm) {

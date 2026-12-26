@@ -48,4 +48,11 @@ public interface JwAdapter {
     default List<JwGrade> fetchGrades(Long userId, Integer xnm, Integer xqm) {
         return fetchGrades(userId);
     }
+
+    /**
+     * 按成绩排序查询成绩：sortName 为教务排序字段（如 cj），sortOrder 为 asc / desc；为空时使用教务默认顺序。
+     */
+    default List<JwGrade> fetchGrades(Long userId, Integer xnm, Integer xqm, String sortName, String sortOrder) {
+        return fetchGrades(userId, xnm, xqm);
+    }
 }

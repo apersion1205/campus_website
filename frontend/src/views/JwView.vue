@@ -4,9 +4,10 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import * as jwApi from '@/api/jw'
-import type { JwCourse, JwExam, JwGrade, JwStatus, JwTerm } from '@/api/jw'
+import type { JwCourse, JwExam, JwGrade, JwGradeSort, JwStatus, JwTerm } from '@/api/jw'
 import { useUserStore } from '@/stores/user'
 import { formatDateTime } from '@/utils/format'
+import { sectionTimeRange } from '@/utils/sections'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -127,6 +128,7 @@ async function toggleAutoSync(enabled: boolean): Promise<void> {
 const grades = ref<JwGrade[]>([])
 const timetable = ref<JwCourse[]>([])
 const exams = ref<JwExam[]>([])
+const gradeSort = ref<JwGradeSort>('')
 const dataLoading = ref(false)
 const dataError = ref('')
 
@@ -169,7 +171,7 @@ async function loadTab(): Promise<void> {
   dataError.value = ''
   try {
     if (activeTab.value === 'grades') {
-      grades.value = await jwApi.fetchJwGrades(termParams.value)
+      grades.value = await jwApi.fetchJwGrades({ ...termParams.value, sort: gradeSort.value })
     } else if (activeTab.value === 'timetable') {
       timetable.value = await jwApi.fetchJwTimetable(termParams.value)
     } else {
@@ -313,6 +315,17 @@ onMounted(async () => {
           <el-select v-model="term" value-key="name" style="width: 200px" @change="onTermChange">
             <el-option v-for="t in termOptions" :key="t.name" :label="t.name" :value="t" />
           </el-select>
+          <el-select
+            v-if="activeTab === 'grades'"
+            v-model="gradeSort"
+            style="width: 160px"
+            aria-label="成绩排序"
+            @change="loadTab"
+          >
+            <el-option label="默认排序" value="" />
+            <el-option label="成绩从高到低" value="score_desc" />
+            <el-option label="成绩从低到高" value="score_asc" />
+          </el-select>
         </div>
 
         <el-alert
@@ -368,6 +381,9 @@ onMounted(async () => {
                 <div v-for="course in group.items" :key="course.jwId" class="course-item">
                   <div class="course-item__time">
                     第 {{ course.startSection }}-{{ course.endSection }} 节
+                    <small v-if="sectionTimeRange(course.startSection, course.endSection)">
+                      {{ sectionTimeRange(course.startSection, course.endSection) }}
+                    </small>
                     <small>{{ formatWeeks(course) }}</small>
                   </div>
                   <div class="course-item__main">

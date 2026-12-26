@@ -63,12 +63,13 @@ public class JwController {
         return Result.ok(jwService.setAutoSync(principal.id(), request.enabled()));
     }
 
-    @Operation(summary = "成绩查询（默认当前学期；xnm 学年起始年、xqm 学期 3/12/16）")
+    @Operation(summary = "成绩查询（默认当前学期；xnm 学年起始年、xqm 学期 3/12/16；sort=score_desc/score_asc 按成绩排序）")
     @GetMapping("/grades")
     public Result<List<JwGrade>> grades(@AuthenticationPrincipal LoginUser principal,
                                         @RequestParam(required = false) Integer xnm,
-                                        @RequestParam(required = false) Integer xqm) {
-        return Result.ok(jwService.grades(principal.id(), xnm, xqm));
+                                        @RequestParam(required = false) Integer xqm,
+                                        @RequestParam(required = false) String sort) {
+        return Result.ok(jwService.grades(principal.id(), xnm, xqm, sort));
     }
 
     @Operation(summary = "课表查询（默认当前学期）")

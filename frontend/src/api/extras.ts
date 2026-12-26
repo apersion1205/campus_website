@@ -3,7 +3,8 @@ import type { PageResult } from './http'
 
 export const NOTICE_CATEGORY_LABEL: Record<string, string> = {
   SCHOOL: '全校',
-  JWC: '教务处',
+  JWC: '教务处·通知公告',
+  JWC_NEWS: '教务处·教务快讯',
   COLLEGE: '学院',
   OTHER: '其他',
 }

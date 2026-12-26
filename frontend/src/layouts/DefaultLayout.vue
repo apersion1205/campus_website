@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useNotifyStore } from '@/stores/notify'
@@ -27,6 +27,14 @@ const router = useRouter()
 const userStore = useUserStore()
 const notifyStore = useNotifyStore()
 const drawerVisible = ref(false)
+// 首页（未登录落地页）不展示主导航行；登录后以日历为主要页面
+const isHomePage = computed(() => route.name === 'home')
+// 首页顶栏叠加在沉浸式 Hero 上：滚动前透明白字，滚动后恢复常规白底
+const homeScrolled = ref(false)
+
+function onWindowScroll(): void {
+  homeScrolled.value = window.scrollY > 32
+}
 
 function formatBadge(count: number): string {
   return count > 99 ? '99+' : String(count)
@@ -51,7 +59,9 @@ watch(
 
 function goLogin() {
   drawerVisible.value = false
-  router.push({ name: 'login', query: { redirect: route.fullPath } })
+  // 登录后默认进入日历（主要展示页面）；从其他受保护页面跳转时保留原目标
+  const redirect = route.name === 'home' ? '/calendar' : route.fullPath
+  router.push({ name: 'login', query: { redirect } })
 }
 
 function handleLogout() {
@@ -81,22 +91,23 @@ onMounted(() => {
       })
     }
   }
+  onWindowScroll()
+  window.addEventListener('scroll', onWindowScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onWindowScroll)
 })
 </script>
 
 <template>
   <div class="layout">
-    <header class="header">
+    <header
+      class="header"
+      :class="{ 'header--home': isHomePage, 'header--home-scrolled': isHomePage && homeScrolled }"
+    >
       <div class="container header__inner">
-        <router-link to="/" class="brand" aria-label="返回首页">
-          <span class="brand__badge">协</span>
-          <span class="brand__text">
-            <strong>计算机协会</strong>
-            <small>河北工程大学</small>
-          </span>
-        </router-link>
-
-        <nav class="nav" aria-label="主导航">
+        <nav v-if="!isHomePage" class="nav" aria-label="主导航">
           <template v-for="item in navItems" :key="item.label">
             <router-link v-if="item.to" :to="item.to" class="nav__item" active-class="nav__item--active">
               {{ item.label }}
@@ -113,8 +124,15 @@ onMounted(() => {
             <span class="actions__name">{{ userStore.user?.nickname ?? '已登录用户' }}</span>
             <el-button size="small" @click="handleLogout">退出</el-button>
           </template>
-          <el-button v-else type="primary" size="small" @click="goLogin">登录</el-button>
+          <button v-else type="button" class="login-btn" @click="goLogin">
+            <span>登录</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m13 6 6 6-6 6" />
+            </svg>
+          </button>
           <button
+            v-if="!isHomePage"
             class="menu-toggle"
             type="button"
             aria-label="打开导航菜单"
@@ -132,10 +150,9 @@ onMounted(() => {
       <router-view />
     </main>
 
-    <footer class="footer">
+    <footer v-if="!isHomePage" class="footer">
       <div class="container footer__inner">
-        <span>© 2026 河北工程大学计算机协会</span>
-        <span class="footer__meta">campus_website · 学生项目</span>
+        <span>© 2026</span>
       </div>
     </footer>
 
@@ -177,6 +194,49 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--campus-border);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+/* 首页：顶栏固定叠加在 Hero 上，滚动后恢复白底 */
+.header--home {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+}
+
+.header--home.header--home-scrolled {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border-bottom-color: var(--campus-border);
+}
+
+.header--home:not(.header--home-scrolled) .actions__name {
+  color: #ffffff;
+}
+
+.header--home:not(.header--home-scrolled) .login-btn {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 6px 20px rgba(15, 40, 80, 0.18);
+}
+
+.header--home:not(.header--home-scrolled) .login-btn:hover {
+  background: #f8fafc;
+  box-shadow: 0 10px 26px rgba(15, 40, 80, 0.24);
+}
+
+.header--home.header--home-scrolled .login-btn {
+  background: #0d9488;
+  box-shadow: 0 6px 18px rgba(13, 148, 136, 0.24);
+}
+
+.header--home.header--home-scrolled .login-btn:hover {
+  background: #0f766e;
 }
 
 .header__inner {
@@ -184,41 +244,6 @@ onMounted(() => {
   align-items: center;
   gap: 24px;
   height: var(--campus-header-height);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.brand__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--campus-primary);
-  color: #fff;
-  font-weight: 700;
-  font-size: 16px;
-}
-
-.brand__text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.brand__text strong {
-  font-size: 15px;
-}
-
-.brand__text small {
-  font-size: 11px;
-  color: var(--campus-text-secondary);
 }
 
 .nav {
@@ -280,6 +305,46 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
+  margin-left: auto;
+}
+
+.login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--campus-primary);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.login-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(31, 94, 255, 0.26);
+}
+
+.login-btn svg {
+  transition: transform 0.16s ease;
+}
+
+.login-btn:hover svg {
+  transform: translateX(2px);
+}
+
+@media (max-width: 960px) {
+  .login-btn {
+    height: 34px;
+    padding: 0 15px;
+  }
 }
 
 .actions__name {

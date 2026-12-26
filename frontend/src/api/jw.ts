@@ -78,8 +78,14 @@ export function setJwAutoSync(enabled: boolean): Promise<JwStatus> {
   return put<JwStatus>('/jw/auto-sync', { enabled })
 }
 
-export function fetchJwGrades(params: JwTermParams = {}): Promise<JwGrade[]> {
-  return get<JwGrade[]>('/jw/grades', { params })
+export type JwGradeSort = '' | 'score_desc' | 'score_asc'
+
+export function fetchJwGrades(params: JwTermParams & { sort?: JwGradeSort } = {}): Promise<JwGrade[]> {
+  const query: Record<string, unknown> = { ...params }
+  if (!query.sort) {
+    delete query.sort
+  }
+  return get<JwGrade[]>('/jw/grades', { params: query })
 }
 
 export function fetchJwTimetable(params: JwTermParams = {}): Promise<JwCourse[]> {

@@ -24,9 +24,10 @@ onMounted(async () => {
     const redirect =
       typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
         ? route.query.redirect
-        : '/'
+        : '/calendar'
+    // 登录成功后以日历为主要展示页面（显式传入的站内目标页面除外）
     ElMessage.success('登录成功')
-    await router.replace(redirect)
+    await router.replace(redirect === '/' ? '/calendar' : redirect)
   } catch (error) {
     status.value = 'error'
     errorMessage.value = error instanceof Error ? error.message : '登录失败，请重试'

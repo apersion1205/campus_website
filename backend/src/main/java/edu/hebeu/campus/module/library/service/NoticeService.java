@@ -248,6 +248,7 @@ public class NoticeService {
             }
         }
         int inserted = 0;
+        boolean autoApprove = autoApprove(source);
         for (Map.Entry<String, String> entry : candidates.entrySet()) {
             String url = entry.getKey();
             if (noticeMapper.selectCount(Wrappers.<Notice>lambdaQuery().eq(Notice::getOriginalUrl, url)) > 0) {
@@ -265,7 +266,7 @@ public class NoticeService {
                 notice.setContentHtml(extractContent(detail));
                 notice.setAttachments(extractAttachments(detail));
                 notice.setOrigin(ORIGIN_CRAWLED);
-                notice.setStatus(STATUS_PENDING);
+                notice.setStatus(autoApprove ? STATUS_PUBLISHED : STATUS_PENDING);
                 noticeMapper.insert(notice);
                 inserted++;
             } catch (Exception ex) {
@@ -273,6 +274,19 @@ public class NoticeService {
             }
         }
         return inserted;
+    }
+
+    /** 来源 crawl_config 中配置 {"autoApprove":true} 时，爬取结果直接发布（如教务处官方通知/快讯，供首页展示） */
+    private boolean autoApprove(NoticeSource source) {
+        String config = source.getCrawlConfig();
+        if (config == null || config.isBlank()) {
+            return false;
+        }
+        try {
+            return objectMapper.readTree(config).path("autoApprove").asBoolean(false);
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     private String extractTitle(Document detail, String fallback) {

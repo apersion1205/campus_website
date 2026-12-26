@@ -17,6 +17,7 @@ import type {
 } from '@/api/calendar'
 import { useUserStore } from '@/stores/user'
 import { hmOf, monthGrid, monthQueryRange, toDateString } from '@/utils/date'
+import { sectionStart } from '@/utils/sections'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -558,7 +559,10 @@ watch(
               <div class="tt-corner">节次</div>
               <div v-for="d in 7" :key="'h' + d" class="tt-head">{{ WEEKDAY_NAMES[d - 1] }}</div>
               <template v-for="s in SECTIONS" :key="'r' + s">
-                <div class="tt-section-label" :style="{ gridColumn: 1, gridRow: s + 1 }">{{ s }}</div>
+                <div class="tt-section-label" :style="{ gridColumn: 1, gridRow: s + 1 }">
+                  <span>{{ s }}</span>
+                  <small v-if="sectionStart(s)" class="tt-section-time">{{ sectionStart(s) }}</small>
+                </div>
                 <div
                   v-for="d in 7"
                   :key="'c' + d + '-' + s"
@@ -1071,11 +1075,20 @@ watch(
 
 .tt-section-label {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
+  line-height: 1.15;
   font-size: 12px;
   color: var(--campus-text-secondary);
   background: #f8fafc;
+}
+
+.tt-section-time {
+  font-size: 9px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
 }
 
 .tt-cell {

@@ -282,6 +282,36 @@ class NoticeServiceTest {
     }
 
     @Test
+    void crawlAutoApprovesWhenSourceConfigRequestsIt() {
+        String listUrl = "http://127.0.0.1:" + port + "/list.htm";
+        NoticeSource source = source(5L, listUrl, 1);
+        source.setCrawlConfig("{\"autoApprove\":true}");
+        when(sourceMapper.selectList(any())).thenReturn(List.of(source));
+        when(noticeMapper.selectCount(any())).thenReturn(0L);
+
+        int inserted = service.crawlNow();
+
+        assertEquals(1, inserted);
+        ArgumentCaptor<Notice> captor = ArgumentCaptor.forClass(Notice.class);
+        verify(noticeMapper).insert(captor.capture());
+        assertEquals(NoticeService.STATUS_PUBLISHED, captor.getValue().getStatus());
+    }
+
+    @Test
+    void crawlInvalidSourceConfigFallsBackToPending() {
+        String listUrl = "http://127.0.0.1:" + port + "/list.htm";
+        NoticeSource source = source(5L, listUrl, 1);
+        source.setCrawlConfig("not-json");
+        when(sourceMapper.selectList(any())).thenReturn(List.of(source));
+        when(noticeMapper.selectCount(any())).thenReturn(0L);
+
+        assertEquals(1, service.crawlNow());
+        ArgumentCaptor<Notice> captor = ArgumentCaptor.forClass(Notice.class);
+        verify(noticeMapper).insert(captor.capture());
+        assertEquals(NoticeService.STATUS_PENDING, captor.getValue().getStatus());
+    }
+
+    @Test
     void scheduledCrawlRespectsSwitchAndSwallowsErrors() {
         NoticeService disabled = new NoticeService(noticeMapper, sourceMapper, objectMapper, false);
         disabled.scheduledCrawl();

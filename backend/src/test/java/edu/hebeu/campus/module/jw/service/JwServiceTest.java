@@ -172,6 +172,30 @@ class JwServiceTest {
     }
 
     @Test
+    void gradesSortPassesScoreSortToAdapterAndOrdersLocally() {
+        edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade g59 = new edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade(
+                "1", "计算机网络", null, "59", "0.00", "2026-2027 第一学期", "必修");
+        edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade g73 = new edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade(
+                "2", "人工智能导论", null, "73", "2.30", "2026-2027 第一学期", "必修");
+        edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade g92 = new edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade(
+                "3", "软件测试技术", null, "92", "4.20", "2026-2027 第一学期", "必修");
+        edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade gLevel = new edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade(
+                "4", "大学英语", null, "优秀", "4.50", "2026-2027 第一学期", "必修");
+        when(adapter.fetchGrades(USER_ID, 2026, 3, "cj", "desc")).thenReturn(List.of(g59, gLevel, g73, g92));
+        when(adapter.fetchGrades(USER_ID, 2026, 3, "cj", "asc")).thenReturn(List.of(g92, g73, gLevel, g59));
+
+        assertEquals(List.of("优秀", "92", "73", "59"),
+                service.grades(USER_ID, 2026, 3, "score_desc").stream().map(g -> g.score()).toList());
+        assertEquals(List.of("59", "73", "92", "优秀"),
+                service.grades(USER_ID, 2026, 3, "score_asc").stream().map(g -> g.score()).toList());
+        verify(adapter).fetchGrades(USER_ID, 2026, 3, "cj", "desc");
+        verify(adapter).fetchGrades(USER_ID, 2026, 3, "cj", "asc");
+
+        assertEquals(ErrorCode.BAD_REQUEST, assertThrows(BusinessException.class,
+                () -> service.grades(USER_ID, 2026, 3, "unknown")).getErrorCode());
+    }
+
+    @Test
     void importExamsAndTimetableDelegateAndTouchLastSync() {
         JwSession session = new JwSession();
         session.setUserId(USER_ID);

@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import * as extras from '@/api/extras'
 
+const route = useRoute()
 const router = useRouter()
-const query = reactive({ category: '', page: 1, size: 10 })
+const query = reactive({
+  category: typeof route.query.category === 'string' ? route.query.category : '',
+  page: 1,
+  size: 10,
+})
 const items = ref<extras.NoticeItem[]>([])
 const total = ref(0)
 const loading = ref(false)

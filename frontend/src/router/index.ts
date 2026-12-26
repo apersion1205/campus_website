@@ -181,6 +181,10 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  // 登录后以日历为主要展示页面：已登录访问首页时直接进入日历
+  if (to.name === 'home' && getAccessToken()) {
+    return { name: 'calendar' }
+  }
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
   if (requiresAuth && !getAccessToken()) {
     return { name: 'login', query: { redirect: to.fullPath } }
@@ -198,7 +202,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (requiredPermissions.some((permission) => !userStore.hasPermission(permission))) {
-      return { name: 'home' }
+      return { name: 'calendar' }
     }
   }
   return true
@@ -206,7 +210,7 @@ router.beforeEach(async (to) => {
 
 router.afterEach((to) => {
   const title = to.meta.title as string | undefined
-  document.title = title ? `${title} - 计算机协会官网` : '计算机协会官网'
+  document.title = title || '校园门户'
 })
 
 export default router

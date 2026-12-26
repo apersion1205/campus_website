@@ -187,17 +187,24 @@ public class ZfV9JwAdapter implements JwAdapter {
 
     @Override
     public List<JwGrade> fetchGrades(Long userId, Integer xnm, Integer xqm) {
+        return fetchGrades(userId, xnm, xqm, null, null);
+    }
+
+    @Override
+    public List<JwGrade> fetchGrades(Long userId, Integer xnm, Integer xqm, String sortName, String sortOrder) {
         int[] term = resolveTerm(xnm, xqm);
+        String safeSortName = sortName == null ? "" : sortName.replaceAll("[^a-zA-Z0-9_]", "");
+        String safeSortOrder = "desc".equalsIgnoreCase(sortOrder) ? "desc" : "asc";
         return withSession(userId, session -> {
+            // 真实正方成绩查询接口支持 queryModel.sortName=cj 按成绩升/降序排序（已实测）
             String form = "xnm=" + term[0] + "&xqm=" + term[1]
                     + "&queryModel.showCount=100&queryModel.currentPage=1"
-                    + "&queryModel.sortName=&queryModel.sortOrder=asc&time=0";
+                    + "&queryModel.sortName=" + safeSortName + "&queryModel.sortOrder=" + safeSortOrder + "&time=0";
             String body = postData(session, "/cjcx/cjcx_cxXsgrcj.html?doType=query&gnmkdm=N305005", form,
                     "/xtgl/index_initMenu.html?jsdm=xs");
             String trimmed = body.trim();
             if (!trimmed.startsWith("{")) {
-                // 该接口尚未完成实测联调：非 JSON 响应按空成绩处理，避免误判为会话失效
-                return List.of();
+                throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务成绩接口返回异常，请稍后重试");
             }
             return ZfV9Parser.parseGrades(objectMapper.readTree(trimmed), term[0], term[1]);
         });
