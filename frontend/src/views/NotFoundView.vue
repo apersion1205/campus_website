@@ -25,7 +25,7 @@ const router = useRouter()
 
 .not-found h1 {
   margin: 0 0 8px;
-  font-size: 64px;
+  font-size: 76.8px;
   color: var(--campus-primary);
 }
 

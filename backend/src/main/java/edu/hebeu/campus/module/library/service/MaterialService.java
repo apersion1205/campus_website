@@ -61,7 +61,8 @@ public class MaterialService {
     private static final int MAX_FILES = 5;
     private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
     private static final Set<String> ALLOWED_EXT = Set.of(
-            "md", "txt", "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx",
+            "md", "markdown", "txt", "pdf", "epub", "mobi", "azw3", "djvu", "fb2", "rtf", "odt",
+            "doc", "docx", "ppt", "pptx", "xls", "xlsx",
             "zip", "rar", "7z", "java", "py", "c", "cpp", "h", "js", "ts", "json", "xml", "yml", "yaml",
             "png", "jpg", "jpeg", "gif", "webp");
 
@@ -192,7 +193,9 @@ public class MaterialService {
 
     public MaterialDetail detail(Long id, Long currentUserId, boolean allowUnpublished) {
         Material material = materialMapper.selectById(id);
-        if (material == null || (!STATUS_APPROVED.equals(material.getStatus()) && !allowUnpublished)) {
+        // 审核人员可查看全部状态；上传者本人可查看自己尚未通过审核的资料
+        boolean owner = currentUserId != null && currentUserId.equals(material == null ? null : material.getUploaderId());
+        if (material == null || (!STATUS_APPROVED.equals(material.getStatus()) && !allowUnpublished && !owner)) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资料不存在或尚未通过审核");
         }
         // 浏览计数先写 Redis，由 ViewCountService 定时批量回写，避免热点行 UPDATE 争用

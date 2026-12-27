@@ -35,6 +35,19 @@ export function deleteCourse(id: number): Promise<void> {
   return del<void>(`/admin/courses/${id}`)
 }
 
+export function uploadCourseTextbookImage(courseId: number, image: File, name?: string): Promise<CourseView> {
+  const form = new FormData()
+  form.append('image', image, image.name)
+  if (name && name.trim()) {
+    form.append('name', name.trim())
+  }
+  return post<CourseView>(`/admin/courses/${courseId}/textbook-images`, form)
+}
+
+export function deleteCourseTextbookImage(courseId: number, fileId: number): Promise<CourseView> {
+  return del<CourseView>(`/admin/courses/${courseId}/textbook-images/${fileId}`)
+}
+
 // ---------- 资料审核 ----------
 
 export interface AdminMaterialQuery {

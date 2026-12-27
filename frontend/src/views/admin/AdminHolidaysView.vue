@@ -133,13 +133,13 @@ onMounted(load)
 <style scoped>
 .page-head h1 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .page-head p {
   margin: 0 0 16px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .batch-form {
@@ -165,7 +165,7 @@ onMounted(load)
 
 .batch-form__hint {
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .filter-row {
@@ -174,7 +174,7 @@ onMounted(load)
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 

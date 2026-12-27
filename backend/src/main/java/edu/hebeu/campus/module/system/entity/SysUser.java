@@ -28,6 +28,12 @@ public class SysUser {
 
     private String avatarUrl;
 
+    /** QQ 号 */
+    private String qq;
+
+    /** 个性签名 */
+    private String signature;
+
     /** ACTIVE / DISABLED */
     private String status;
 

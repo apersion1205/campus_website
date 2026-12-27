@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 
 import * as extras from '@/api/extras'
 import { useUserStore } from '@/stores/user'
+import { goBack } from '@/utils/navigation'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -21,6 +22,10 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function backToPrevious() {
+  goBack(router, { name: 'library' })
 }
 
 function openApply() {
@@ -57,7 +62,7 @@ onMounted(load)
 <template>
   <div class="page">
     <div class="container">
-      <el-button link type="primary" @click="router.push({ name: 'library' })">‹ 返回课程资料库</el-button>
+      <el-button link type="primary" @click="backToPrevious">‹ 返回上一级</el-button>
       <header class="head">
         <div>
           <h1>学习平台</h1>
@@ -107,13 +112,13 @@ onMounted(load)
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .grid {
@@ -135,18 +140,18 @@ onMounted(load)
 
 .card h3 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 19.2px;
 }
 
 .card p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .empty {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 @media (max-width: 900px) {

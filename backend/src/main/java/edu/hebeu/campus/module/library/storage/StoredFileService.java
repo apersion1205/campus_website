@@ -23,9 +23,10 @@ import java.util.UUID;
 @Service
 public class StoredFileService {
 
-    /** 与资料附件一致的文档/代码/图片类型白名单 */
+    /** 与资料附件一致的文档/电子书/代码/图片类型白名单 */
     public static final Set<String> DOCUMENT_EXT = Set.of(
-            "md", "txt", "pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx",
+            "md", "markdown", "txt", "pdf", "epub", "mobi", "azw3", "djvu", "fb2", "rtf", "odt",
+            "doc", "docx", "ppt", "pptx", "xls", "xlsx",
             "zip", "rar", "7z", "java", "py", "c", "cpp", "h", "js", "ts", "json", "xml", "yml", "yaml",
             "png", "jpg", "jpeg", "gif", "webp");
 

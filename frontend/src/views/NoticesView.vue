@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import * as extras from '@/api/extras'
+import { goBack } from '@/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,6 +29,10 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function backToPrevious() {
+  goBack(router, { name: 'library' })
 }
 
 function search() {
@@ -55,7 +60,7 @@ onMounted(load)
 <template>
   <div class="page">
     <div class="container">
-      <el-button link type="primary" @click="router.push({ name: 'library' })">‹ 返回课程资料库</el-button>
+      <el-button link type="primary" @click="backToPrevious">‹ 返回上一级</el-button>
       <header class="head">
         <div>
           <h1>通知公告</h1>
@@ -121,13 +126,13 @@ onMounted(load)
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .filter-row {
@@ -161,7 +166,7 @@ onMounted(load)
 
 .item h3 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .meta {
@@ -170,17 +175,17 @@ onMounted(load)
   gap: 8px;
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .arrow {
   color: var(--campus-text-secondary);
-  font-size: 18px;
+  font-size: 21.6px;
 }
 
 .empty {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .pager {
@@ -198,7 +203,7 @@ onMounted(load)
   gap: 8px;
   margin: 0 0 12px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .detail__meta a {
@@ -207,7 +212,7 @@ onMounted(load)
 
 .detail__body {
   line-height: 1.75;
-  font-size: 14px;
+  font-size: 16.8px;
   overflow-wrap: anywhere;
 }
 
@@ -231,7 +236,7 @@ onMounted(load)
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid var(--campus-border);
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .attachments ul {

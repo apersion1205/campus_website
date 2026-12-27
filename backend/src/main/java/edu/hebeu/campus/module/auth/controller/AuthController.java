@@ -7,6 +7,7 @@ import edu.hebeu.campus.module.auth.dto.TokenResponse;
 import edu.hebeu.campus.module.auth.dto.UserMeResponse;
 import edu.hebeu.campus.module.auth.service.AuthService;
 import edu.hebeu.campus.module.auth.service.JwLoginService;
+import edu.hebeu.campus.module.auth.service.QqMailCodeService;
 import edu.hebeu.campus.security.LoginUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,16 +30,21 @@ public class AuthController {
 
     private final AuthService authService;
     private final JwLoginService jwLoginService;
+    private final QqMailCodeService qqMailCodeService;
 
-    public AuthController(AuthService authService, JwLoginService jwLoginService) {
+    public AuthController(AuthService authService, JwLoginService jwLoginService,
+                          QqMailCodeService qqMailCodeService) {
         this.authService = authService;
         this.jwLoginService = jwLoginService;
+        this.qqMailCodeService = qqMailCodeService;
     }
 
-    @Operation(summary = "认证方式配置", description = "告知前端当前是否启用正方教务登录")
+    @Operation(summary = "认证方式配置", description = "告知前端当前启用正方教务登录与 QQ 邮箱验证码登录")
     @GetMapping("/sso/config")
     public Result<java.util.Map<String, Object>> ssoConfig() {
-        return Result.ok(java.util.Map.of("jwLoginEnabled", jwLoginService.isEnabled()));
+        return Result.ok(java.util.Map.of(
+                "jwLoginEnabled", jwLoginService.isEnabled(),
+                "qqMailLoginEnabled", qqMailCodeService.isEnabled()));
     }
 
     @Operation(summary = "一次性登录码换取令牌", description = "统一身份认证回调成功后，前端使用临时登录码换取 Access/Refresh Token")

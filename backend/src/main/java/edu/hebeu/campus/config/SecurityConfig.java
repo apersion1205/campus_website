@@ -60,7 +60,13 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         // 仅开放换取/刷新令牌与统一身份认证入口；/auth/me、/auth/logout 需要登录态
                         .requestMatchers("/api/v1/auth/token", "/api/v1/auth/refresh", "/api/v1/auth/sso/**").permitAll()
-                        .requestMatchers("/api/v1/public/**").permitAll()
+                        // 首页（未登录落地页）依赖的公开接口：常用服务入口、通知公告
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/public/services",
+                                "/api/v1/public/notices",
+                                "/api/v1/public/notices/*").permitAll()
+                        // 文件预览/下载由 <img>/<a> 直接发起、无法携带 Bearer 令牌，保持放行
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/files/**").permitAll()
                         // WebSocket 握手放行，鉴权在 STOMP CONNECT 帧中由 WebSocketConfig 校验 JWT
                         .requestMatchers("/ws", "/ws/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()

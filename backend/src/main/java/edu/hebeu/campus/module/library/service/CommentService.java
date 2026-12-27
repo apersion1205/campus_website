@@ -67,10 +67,26 @@ public class CommentService {
         comment.setUserId(userId);
         comment.setParentId(parentId);
         comment.setContent(content.trim());
-        comment.setStatus(STATUS_PENDING);
+        // 未命中敏感词的评论直接发布，命中敏感词的进入待审核队列
+        comment.setStatus(hit ? STATUS_PENDING : STATUS_APPROVED);
         comment.setSensitiveHit(hit ? 1 : 0);
         commentMapper.insert(comment);
+        if (STATUS_APPROVED.equals(comment.getStatus())) {
+            materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
+                    .eq(Material::getId, materialId)
+                    .setSql("comment_count = comment_count + 1"));
+        }
         return comment;
+    }
+
+    /** 新增评论并返回视图（含作者昵称与审核状态） */
+    public CommentView addView(Long userId, Long materialId, String content, Long parentId) {
+        MaterialComment comment = add(userId, materialId, content, parentId);
+        SysUser user = userMapper.selectById(userId);
+        String nickname = user == null || user.getNickname() == null || user.getNickname().isBlank()
+                ? "同学" : user.getNickname();
+        return new CommentView(comment.getId(), comment.getUserId(), nickname, comment.getParentId(),
+                comment.getContent(), comment.getStatus(), comment.getSensitiveHit(), comment.getCreatedAt());
     }
 
     public List<CommentView> listForAdmin(String status) {

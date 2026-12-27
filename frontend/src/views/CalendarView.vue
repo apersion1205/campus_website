@@ -806,7 +806,7 @@ watch(
 
 .toolbar__title {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .toolbar__modes {
@@ -821,7 +821,7 @@ watch(
   gap: 6px 16px;
   margin-bottom: 10px;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .legend__item {
@@ -872,7 +872,7 @@ watch(
 
 .actions__hint {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .month {
@@ -891,7 +891,7 @@ watch(
 .month__weekday {
   padding: 8px 6px;
   text-align: center;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
   background: #f8fafc;
   border-bottom: 1px solid var(--campus-border);
@@ -938,7 +938,7 @@ watch(
 
 .cell__day {
   font-weight: 600;
-  font-size: 13px;
+  font-size: 15.6px;
   line-height: 20px;
 }
 
@@ -947,7 +947,7 @@ watch(
 }
 
 .cell__school {
-  font-size: 11px;
+  font-size: 13.2px;
   color: #b91c1c;
   white-space: nowrap;
   overflow: hidden;
@@ -975,7 +975,7 @@ watch(
   border-left: 3px solid #2563eb;
   border-radius: 4px;
   background: #dbeafe;
-  font-size: 11px;
+  font-size: 13.2px;
   line-height: 16px;
   color: #1e3a8a;
   text-align: left;
@@ -1032,14 +1032,14 @@ watch(
 
 .timetable-section__head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 21.6px;
 }
 
 .timetable-section__week {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -1063,7 +1063,7 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
   background: #f8fafc;
   border-bottom: 1px solid var(--campus-border);
@@ -1080,13 +1080,13 @@ watch(
   justify-content: center;
   gap: 1px;
   line-height: 1.15;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
   background: #f8fafc;
 }
 
 .tt-section-time {
-  font-size: 9px;
+  font-size: 10.8px;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
 }
@@ -1109,7 +1109,7 @@ watch(
   border-radius: 6px;
   background: #dcfce7;
   color: #14532d;
-  font-size: 12px;
+  font-size: 14.4px;
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
@@ -1117,18 +1117,18 @@ watch(
 }
 
 .tt-course strong {
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .tt-course span {
   opacity: 0.8;
-  font-size: 11px;
+  font-size: 13.2px;
 }
 
 .empty-tip {
   margin: 4px 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .form-row {
@@ -1146,7 +1146,7 @@ watch(
   align-items: center;
   gap: 10px;
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .detail__label {

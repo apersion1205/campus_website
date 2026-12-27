@@ -521,13 +521,13 @@ onBeforeUnmount(() => {
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .toolbar {
@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--campus-primary-soft);
   color: var(--campus-primary);
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 700;
 }
 
@@ -579,11 +579,11 @@ onBeforeUnmount(() => {
 }
 
 .card__who strong {
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .card__who span {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
-  font-size: 15px;
+  font-size: 18px;
   cursor: pointer;
 }
 
@@ -629,7 +629,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: transparent;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   cursor: pointer;
 }
 
@@ -654,7 +654,7 @@ onBeforeUnmount(() => {
 .empty {
   text-align: center;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .pager {
@@ -694,7 +694,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 14px;
+  font-size: 16.8px;
   line-height: 1;
   cursor: pointer;
 }
@@ -715,17 +715,17 @@ onBeforeUnmount(() => {
 }
 
 .upload-add span {
-  font-size: 20px;
+  font-size: 24px;
   line-height: 1;
 }
 
 .upload-add small {
-  font-size: 11px;
+  font-size: 13.2px;
 }
 
 .upload-tip {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -738,7 +738,7 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .detail__actions {
@@ -748,7 +748,7 @@ onBeforeUnmount(() => {
 
 .detail__title {
   margin: 14px 0 8px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .comments {
@@ -770,13 +770,13 @@ onBeforeUnmount(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
 .comment__head strong {
   color: var(--campus-text);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .comment__reply-to {
@@ -791,7 +791,7 @@ onBeforeUnmount(() => {
   margin: 4px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .comment__ops {
@@ -805,7 +805,7 @@ onBeforeUnmount(() => {
   border: none;
   background: transparent;
   color: var(--campus-primary);
-  font-size: 12px;
+  font-size: 14.4px;
   cursor: pointer;
 }
 
@@ -824,7 +824,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   margin-bottom: 6px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 

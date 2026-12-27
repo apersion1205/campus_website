@@ -60,7 +60,7 @@ const activeName = computed(() => String(route.name ?? ''))
 
 .admin__title {
   margin: 4px 8px 12px;
-  font-size: 17px;
+  font-size: 20.4px;
 }
 
 .admin__menu {
@@ -69,7 +69,7 @@ const activeName = computed(() => String(route.name ?? ''))
 
 .admin__empty {
   margin: 8px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 

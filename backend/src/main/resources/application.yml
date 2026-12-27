@@ -18,6 +18,22 @@ spring:
       max-request-size: 100MB
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  mail:
+    # QQ 邮箱 SMTP 发信配置（MAIL_USERNAME 为发件 QQ 邮箱，MAIL_PASSWORD 为 SMTP 授权码，不是 QQ 密码）
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          ssl:
+            enable: ${MAIL_SMTP_SSL:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
   datasource:
     hikari:
       # 并发只读场景下适当扩大连接池（默认 10 偏小）
@@ -76,7 +92,8 @@ campus:
     zf-base-url: ${CAMPUS_JW_ZF_BASE_URL:https://jwglxxfwpt.hebeu.edu.cn}
     # 教务会话 Cookie 落库加密密钥（AES-GCM），生产环境务必通过环境变量覆盖
     session-key: ${CAMPUS_JW_SESSION_KEY:dev-only-jw-session-key-please-change-in-production-0123456789}
-    session-ttl: 30m
+    # 教务会话有效期：7 天（每次成功查询自动续期，活跃用户不会因空闲而过期）
+    session-ttl: ${CAMPUS_JW_SESSION_TTL:7d}
     request-timeout: 10s
     auto-sync-cron: ${CAMPUS_JW_AUTO_SYNC_CRON:0 0 7 * * *}
   resource-crawl:
@@ -98,3 +115,9 @@ campus:
     access-key: ${MINIO_ACCESS_KEY:minioadmin}
     secret-key: ${MINIO_SECRET_KEY:minioadmin123}
     bucket: ${MINIO_BUCKET:campus-website}
+  mail-code:
+    # QQ 邮箱验证码登录：验证码有效期、重发间隔与防刷限制
+    code-ttl: ${CAMPUS_MAIL_CODE_TTL:5m}
+    resend-interval: ${CAMPUS_MAIL_CODE_RESEND_INTERVAL:60s}
+    max-per-hour: ${CAMPUS_MAIL_CODE_MAX_PER_HOUR:5}
+    max-verify-attempts: ${CAMPUS_MAIL_CODE_MAX_ATTEMPTS:5}

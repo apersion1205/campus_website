@@ -241,12 +241,12 @@ onMounted(load)
 
 .head h2 {
   margin: 0 0 4px;
-  font-size: 18px;
+  font-size: 21.6px;
 }
 
 .tip {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -259,7 +259,7 @@ onMounted(load)
 }
 
 .muted {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -270,7 +270,7 @@ onMounted(load)
 
 .dialog-target {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .role-group {

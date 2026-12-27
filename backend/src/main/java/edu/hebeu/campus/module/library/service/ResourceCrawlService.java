@@ -11,6 +11,8 @@ import edu.hebeu.campus.module.library.dto.ResourceDtos.ResourceSourceRequest;
 import edu.hebeu.campus.module.library.dto.ResourceDtos.ResourceSourceView;
 import edu.hebeu.campus.module.library.entity.ResourceSource;
 import edu.hebeu.campus.module.library.mapper.ResourceSourceMapper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -60,6 +62,18 @@ public class ResourceCrawlService {
             "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "UNLICENSE");
     private static final Set<String> SKIP_PATH_PARTS = Set.of(
             "node_modules", ".git", "target", "dist", "build", "vendor", "translations");
+    private static final Pattern CJK_PATTERN = Pattern.compile("[\\u4e00-\\u9fff]");
+    private static final Pattern LATIN_PATTERN = Pattern.compile("[A-Za-z]");
+    private static final Pattern MD_LINK_PATTERN = Pattern.compile("\\[[^\\]]*\\]\\(https?://[^)]+\\)");
+    private static final Pattern BARE_URL_LINE_PATTERN = Pattern.compile("^<?https?://\\S+>?$");
+    /** 中文内容的汉字数量下限 */
+    private static final int MIN_CHINESE_CHARS = 200;
+    /** 可读文章正文长度下限（过滤纯目录/清单） */
+    private static final int MIN_ARTICLE_CHARS = 500;
+    /** 汉字在字母类字符中的占比下限（过滤中英混排的英文文档） */
+    private static final int MIN_CHINESE_RATIO_PERCENT = 20;
+    /** 每个仓库单次最多尝试下载的文件数，避免对英文仓库大量消耗 GitHub API 配额 */
+    private static final int MAX_REPO_ATTEMPTS = 24;
     private static final int MAX_MARKDOWN_BYTES = 300_000;
     private static final int MAX_MARKDOWN_CHARS = 48_000;
     private static final int MAX_CONTENT_CHARS = 50_000;
@@ -366,8 +380,9 @@ public class ResourceCrawlService {
         candidates.sort(Comparator.comparingInt((FileCandidate c) -> pathPriority(c.path))
                 .thenComparingInt(c -> c.path.length())
                 .thenComparing(c -> c.path));
+        int attempted = 0;
         for (FileCandidate candidate : candidates) {
-            if (counter.created >= limit) {
+            if (counter.created >= limit || attempted >= MAX_REPO_ATTEMPTS) {
                 break;
             }
             try {
@@ -377,6 +392,7 @@ public class ResourceCrawlService {
                     counter.skipped++;
                     continue;
                 }
+                attempted++;
                 // 通过 GitHub Git Blobs API 下载文件内容（raw.githubusercontent.com 在部分网络环境不可达）
                 byte[] bytes = fetchBlob(repo, candidate.sha);
                 if (bytes.length > properties.maxFileSizeOrDefault()) {
@@ -385,7 +401,8 @@ public class ResourceCrawlService {
                 boolean saved;
                 if ("md".equals(candidate.kind)) {
                     String text = new String(bytes, StandardCharsets.UTF_8);
-                    if (text.isBlank()) {
+                    // 仅保留中文、有实质内容的技术文章/科普文章，过滤英文文档与纯书单/链接列表
+                    if (!isUsableChineseArticle(text)) {
                         counter.skipped++;
                         continue;
                     }
@@ -393,7 +410,7 @@ public class ResourceCrawlService {
                     String content = withAttribution(text, repo, sourceUrl, license);
                     saved = writer.saveMarkdown(title, content, sourceUrl, repo, license, approved(source)) != null;
                 } else {
-                    if (!isPdf(bytes)) {
+                    if (!isUsableChinesePdf(bytes, candidate.path)) {
                         counter.skipped++;
                         continue;
                     }
@@ -425,16 +442,20 @@ public class ResourceCrawlService {
 
     private static int pathPriority(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
-        if (lower.equals("readme.md")) {
+        boolean chineseName = CJK_PATTERN.matcher(path).find();
+        if (chineseName) {
             return 0;
         }
-        if (lower.startsWith("docs/") || lower.contains("/docs/")) {
+        if (lower.equals("readme.md")) {
             return 1;
         }
-        if (lower.endsWith("readme.md")) {
+        if (lower.startsWith("docs/") || lower.contains("/docs/")) {
             return 2;
         }
-        return 3;
+        if (lower.endsWith("readme.md")) {
+            return 3;
+        }
+        return 4;
     }
 
     // ---------- 白名单直链 ----------
@@ -466,7 +487,7 @@ public class ResourceCrawlService {
         String sourceName = source.getName() == null || source.getName().isBlank() ? host : source.getName();
         if (isMarkdown) {
             String text = new String(resp.body, StandardCharsets.UTF_8);
-            if (contentType.contains("text/html") || text.isBlank()) {
+            if (contentType.contains("text/html") || !isUsableChineseArticle(text)) {
                 counter.skipped++;
                 return;
             }
@@ -479,7 +500,7 @@ public class ResourceCrawlService {
                 counter.created++;
             }
         } else {
-            if (!isPdf(resp.body)) {
+            if (!isUsableChinesePdf(resp.body, path)) {
                 counter.skipped++;
                 return;
             }
@@ -729,6 +750,100 @@ public class ResourceCrawlService {
 
     private static boolean isPdf(byte[] bytes) {
         return bytes != null && bytes.length >= 4 && bytes[0] == '%' && bytes[1] == 'P' && bytes[2] == 'D' && bytes[3] == 'F';
+    }
+
+    /**
+     * 是否为可用的中文 Markdown 文章：有足够正文长度、汉字占比达标，且不是以链接为主的书单/导航列表。
+     */
+    static boolean isUsableChineseArticle(String markdown) {
+        if (markdown == null) {
+            return false;
+        }
+        String body = markdown.trim();
+        if (body.length() < MIN_ARTICLE_CHARS) {
+            return false;
+        }
+        if (!isChineseContent(body)) {
+            return false;
+        }
+        return !isLinkList(body);
+    }
+
+    /** 汉字数量达标且汉字在字母类字符中占比不低于阈值 */
+    static boolean isChineseContent(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        int cjk = countMatches(CJK_PATTERN, text);
+        if (cjk < MIN_CHINESE_CHARS) {
+            return false;
+        }
+        int latin = countMatches(LATIN_PATTERN, text);
+        return cjk * 100L >= (cjk + latin) * MIN_CHINESE_RATIO_PERCENT;
+    }
+
+    /** 是否以 Markdown 链接列表为主（如 awesome 书单、导航目录） */
+    static boolean isLinkList(String markdown) {
+        String[] lines = markdown.split("\\R");
+        int nonEmpty = 0;
+        int linkLines = 0;
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            nonEmpty++;
+            if (MD_LINK_PATTERN.matcher(line).find() || BARE_URL_LINE_PATTERN.matcher(line).matches()) {
+                linkLines++;
+            }
+        }
+        return linkLines >= 5 && nonEmpty > 0 && linkLines * 100L >= nonEmpty * 35L;
+    }
+
+    /**
+     * 是否为可用的中文 PDF：结构合法且可解析、非加密；优先校验文本层是否为中文。
+     * 无文本层的扫描版 PDF 退而依据文件名是否含中文判断。
+     */
+    static boolean isUsableChinesePdf(byte[] bytes, String nameHint) {
+        if (!isPdf(bytes)) {
+            return false;
+        }
+        try (PDDocument document = PDDocument.load(bytes)) {
+            if (document.isEncrypted() || document.getNumberOfPages() < 1) {
+                return false;
+            }
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setStartPage(1);
+            stripper.setEndPage(Math.min(document.getNumberOfPages(), 8));
+            String text = stripper.getText(document);
+            if (countMatches(CJK_PATTERN, text) >= 50) {
+                return isChineseContent(text);
+            }
+            String hint = nameHint == null ? "" : nameHint;
+            if (hint.contains("%")) {
+                try {
+                    hint = java.net.URLDecoder.decode(hint, StandardCharsets.UTF_8);
+                } catch (Exception ignored) {
+                    // 保留原始路径继续判断
+                }
+            }
+            String stem = fileName(hint);
+            return CJK_PATTERN.matcher(stem).find();
+        } catch (Exception ex) {
+            return false;
+        }
+    }
+
+    private static int countMatches(Pattern pattern, String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        int count = 0;
+        Matcher matcher = pattern.matcher(text);
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
     }
 
     private static String fileName(String path) {

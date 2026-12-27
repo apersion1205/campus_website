@@ -174,6 +174,10 @@ async function loadTab(): Promise<void> {
     }
   } catch (error) {
     dataError.value = error instanceof Error ? error.message : '教务数据加载失败'
+    // 教务会话过期时刷新状态，展示重新绑定教务账号表单
+    if (dataError.value.includes('重新绑定') || dataError.value.includes('会话已过期')) {
+      await loadStatus()
+    }
   } finally {
     dataLoading.value = false
   }
@@ -251,7 +255,7 @@ onMounted(async () => {
               <el-tag v-if="status.bound" type="success">已绑定</el-tag>
               <el-tag v-else type="warning">未绑定</el-tag>
               <span v-if="status.bound && status.sessionExpireAt" class="muted">
-                会话有效期至 {{ status.sessionExpireAt }}
+                会话有效期至 {{ formatDateTime(status.sessionExpireAt).slice(0, 16) }}
               </span>
             </div>
             <div class="status-actions">
@@ -448,12 +452,12 @@ onMounted(async () => {
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -483,7 +487,7 @@ onMounted(async () => {
 }
 
 .muted {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -495,12 +499,12 @@ onMounted(async () => {
 
 .bind-box h3 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .bind-tip {
   margin: 0 0 12px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
   line-height: 1.6;
 }
@@ -552,7 +556,7 @@ onMounted(async () => {
 
 .panel__title {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .panel-head {
@@ -583,7 +587,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   min-width: 110px;
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 600;
   color: var(--campus-primary);
 }
@@ -610,7 +614,7 @@ onMounted(async () => {
 .empty {
   padding: 20px 0;
   text-align: center;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 

@@ -567,6 +567,7 @@ onMounted(() => {
       <el-tab-pane label="课程管理" name="courses">
         <div class="filter-row">
           <el-button type="primary" @click="openCourse()">新增课程</el-button>
+          <span class="hint">教材照在「课程详情页」上传与管理（需课程管理权限）</span>
         </div>
         <el-table :data="courses" empty-text="暂无课程">
           <el-table-column prop="name" label="课程名称" min-width="140" />
@@ -592,7 +593,7 @@ onMounted(() => {
           <el-button type="primary" :loading="crawlingAll" @click="crawlAll">立即同步全部来源</el-button>
           <el-button @click="openSource()">新增来源</el-button>
           <el-button @click="loadSources">刷新</el-button>
-          <span class="hint">仅抓取 MIT / Apache-2.0 / CC-BY 等开放许可的 Markdown 与 PDF；每 6 小时自动增量同步</span>
+          <span class="hint">仅抓取 MIT / Apache-2.0 / CC-BY 等开放许可的中文技术/科普文章（Markdown）与中文可读 PDF；自动过滤英文内容与书单式链接列表；每 6 小时自动增量同步</span>
         </div>
         <el-table v-loading="sourceLoading" :data="sources" empty-text="暂无抓取来源">
           <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip />
@@ -781,13 +782,13 @@ onMounted(() => {
 <style scoped>
 .page-head h1 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .page-head p {
   margin: 0 0 12px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .filter-row {
@@ -800,7 +801,7 @@ onMounted(() => {
 
 .hint {
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .pager {

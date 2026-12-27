@@ -108,12 +108,12 @@ onMounted(load)
 
 .head h2 {
   margin: 0 0 4px;
-  font-size: 18px;
+  font-size: 21.6px;
 }
 
 .tip {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -134,7 +134,7 @@ onMounted(load)
 }
 
 .total__value {
-  font-size: 26px;
+  font-size: 31.2px;
   font-weight: 700;
   color: var(--campus-primary);
   line-height: 1.2;
@@ -142,19 +142,19 @@ onMounted(load)
 
 .total__label {
   margin-top: 2px;
-  font-size: 13px;
+  font-size: 15.6px;
   font-weight: 600;
 }
 
 .total small {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--campus-text-secondary);
 }
 
 .section-title {
   margin: 0 0 10px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .pending-grid {
@@ -184,7 +184,7 @@ onMounted(load)
 }
 
 .pending__value {
-  font-size: 24px;
+  font-size: 28.8px;
   font-weight: 700;
   color: #dc2626;
   line-height: 1.2;
@@ -195,12 +195,12 @@ onMounted(load)
 }
 
 .pending__label {
-  font-size: 14px;
+  font-size: 16.8px;
   font-weight: 600;
 }
 
 .pending small {
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--campus-text-secondary);
 }
 </style>

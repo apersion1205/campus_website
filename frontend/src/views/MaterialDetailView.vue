@@ -8,6 +8,7 @@ import MarkdownIt from 'markdown-it'
 import * as lib from '@/api/library'
 import type { MaterialDetail } from '@/api/library'
 import { useUserStore } from '@/stores/user'
+import { goBack } from '@/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,6 +44,10 @@ async function load() {
   }
 }
 
+function backToPrevious() {
+  goBack(router, { name: 'library' })
+}
+
 function requireLogin(): boolean {
   if (userStore.isLoggedIn) return true
   ElMessage.warning('请先登录')
@@ -71,9 +76,14 @@ async function submitComment() {
   }
   submitting.value = true
   try {
-    await lib.addComment(detail.value.id, commentText.value.trim())
-    ElMessage.success('评论已提交，审核通过后展示')
+    const created = await lib.addComment(detail.value.id, commentText.value.trim())
+    if (created?.status === 'PENDING') {
+      ElMessage.success('评论已提交，审核通过后展示')
+    } else {
+      ElMessage.success('评论发表成功')
+    }
     commentText.value = ''
+    await load()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '评论失败')
   } finally {
@@ -125,7 +135,7 @@ onMounted(load)
 <template>
   <div class="material-page">
     <div class="container narrow">
-      <el-button link type="primary" class="back" @click="router.push({ name: 'library' })">‹ 返回课程资料库</el-button>
+      <el-button link type="primary" class="back" @click="backToPrevious">‹ 返回上一级</el-button>
 
       <template v-if="detail">
         <article class="card">
@@ -137,6 +147,9 @@ onMounted(load)
                   {{ detail.category === 'COURSE' ? '课程资料' : '资源分享' }}
                 </el-tag>
                 <el-tag v-if="detail.origin === 'CRAWLER'" size="small" type="success" effect="plain">开源同步</el-tag>
+                <el-tag v-if="detail.status === 'PENDING'" size="small" type="warning" effect="plain">待审核</el-tag>
+                <el-tag v-else-if="detail.status === 'REJECTED'" size="small" type="danger" effect="plain">已驳回</el-tag>
+                <el-tag v-else-if="detail.status === 'HIDDEN'" size="small" type="info" effect="plain">已下架</el-tag>
                 <el-tag v-if="detail.license" size="small" effect="plain">{{ detail.license }}</el-tag>
                 <span v-if="detail.courseName">课程：{{ detail.courseName }}</span>
                 <span v-if="detail.origin === 'CRAWLER'">来源 {{ detail.sourceName || '开源项目' }}</span>
@@ -186,7 +199,7 @@ onMounted(load)
 
         <section class="card comments">
           <h2>评论（{{ detail.comments.length }}）</h2>
-          <p v-if="detail.comments.length === 0" class="empty-tip">暂无已通过的评论，来发表第一条吧。</p>
+          <p v-if="detail.comments.length === 0" class="empty-tip">暂无评论，来发表第一条吧。</p>
           <ul v-else class="comment-list">
             <li v-for="comment in detail.comments" :key="comment.id" class="comment-item">
               <div class="comment-item__head">
@@ -197,7 +210,7 @@ onMounted(load)
             </li>
           </ul>
           <div v-if="userStore.isLoggedIn" class="comment-form">
-            <el-input v-model="commentText" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="写下你的评论（审核通过后展示）" />
+            <el-input v-model="commentText" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="写下你的评论（命中敏感词的内容需审核后展示）" />
             <el-button type="primary" :loading="submitting" @click="submitComment">发表评论</el-button>
           </div>
           <p v-else class="empty-tip">
@@ -256,7 +269,7 @@ onMounted(load)
 
 .head h1 {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head__meta {
@@ -266,11 +279,11 @@ onMounted(load)
   gap: 6px 12px;
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .markdown-body {
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
@@ -328,7 +341,7 @@ onMounted(load)
 .attachments h2,
 .comments h2 {
   margin: 0 0 10px;
-  font-size: 16px;
+  font-size: 19.2px;
 }
 
 .attachments ul {
@@ -348,7 +361,7 @@ onMounted(load)
   padding: 8px 12px;
   border: 1px solid var(--campus-border);
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .attachments a {
@@ -361,7 +374,7 @@ onMounted(load)
 .size {
   flex-shrink: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .rating {
@@ -375,14 +388,14 @@ onMounted(load)
 .rating__summary {
   margin-left: 10px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .rating__action {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .rating__hint {
@@ -407,19 +420,19 @@ onMounted(load)
 .comment-item__head {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
   margin-bottom: 4px;
 }
 
 .comment-item__head strong {
   color: var(--campus-text);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .comment-item p {
   margin: 0;
-  font-size: 14px;
+  font-size: 16.8px;
   white-space: pre-wrap;
 }
 
@@ -436,7 +449,7 @@ onMounted(load)
 
 .empty-tip {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   margin: 6px 0;
 }
 </style>

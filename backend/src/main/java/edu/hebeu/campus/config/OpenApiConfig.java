@@ -19,7 +19,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("campus_website API")
                         .version("v1")
-                        .description("河北工程大学计算机协会官网接口文档"))
+                        .description("校园官网接口文档"))
                 .components(new Components().addSecuritySchemes(BEARER_SCHEME,
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

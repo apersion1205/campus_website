@@ -446,6 +446,6 @@ public class ZfV9JwAdapter implements JwAdapter {
 
     /** 仅供测试/诊断：当前会话 TTL */
     Duration sessionTtl() {
-        return Objects.requireNonNullElse(properties.sessionTtlOrDefault(), Duration.ofHours(1));
+        return Objects.requireNonNullElse(properties.sessionTtlOrDefault(), Duration.ofDays(7));
     }
 }

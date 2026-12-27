@@ -180,12 +180,12 @@ onMounted(loadMine)
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0 0 14px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -199,7 +199,7 @@ onMounted(loadMine)
 
 .panel h2 {
   margin: 0 0 12px;
-  font-size: 16px;
+  font-size: 19.2px;
 }
 
 .panel__head {
@@ -219,7 +219,7 @@ onMounted(loadMine)
 
 .empty {
   margin: 8px 0;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -241,12 +241,12 @@ onMounted(loadMine)
 }
 
 .fb__title {
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .fb__time {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -254,7 +254,7 @@ onMounted(loadMine)
   margin: 8px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: 16.8px;
   line-height: 1.7;
 }
 
@@ -263,7 +263,7 @@ onMounted(loadMine)
   padding: 8px 10px;
   border-radius: 8px;
   background: var(--campus-primary-soft);
-  font-size: 13px;
+  font-size: 15.6px;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -276,7 +276,7 @@ onMounted(loadMine)
 .login-hint {
   margin: 0;
   text-align: center;
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .login-hint a {

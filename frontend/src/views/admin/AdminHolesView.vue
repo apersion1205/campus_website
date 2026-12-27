@@ -353,12 +353,12 @@ onMounted(load)
 
 .head h2 {
   margin: 0 0 4px;
-  font-size: 18px;
+  font-size: 21.6px;
 }
 
 .tip {
   margin: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -377,13 +377,13 @@ onMounted(load)
 }
 
 .author small {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
 .muted {
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .pager {
@@ -401,13 +401,13 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
 .detail__author {
   margin: 8px 0 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: #b45309;
 }
 
@@ -416,7 +416,7 @@ onMounted(load)
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.7;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .detail__images {
@@ -443,7 +443,7 @@ onMounted(load)
 
 .detail__title {
   margin: 14px 0 8px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .detail__comments {
@@ -470,7 +470,7 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
@@ -486,7 +486,7 @@ onMounted(load)
   margin: 4px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .comment__reply {
@@ -502,7 +502,7 @@ onMounted(load)
 
 .mute-target {
   margin: 0 0 10px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .mute-presets {

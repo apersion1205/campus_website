@@ -17,6 +17,8 @@ public class Course {
     private String teacher;
     private Integer year;
     private String description;
+    /** 教材照列表（JSON 数组：[{"fileId":1,"name":"教材名"}]） */
+    private String textbookImages;
     /** ACTIVE / HIDDEN */
     private String status;
     private Long createdBy;

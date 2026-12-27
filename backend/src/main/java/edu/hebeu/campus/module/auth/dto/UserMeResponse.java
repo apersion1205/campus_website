@@ -10,7 +10,11 @@ public record UserMeResponse(
         String studentNo,
         String nickname,
         String realName,
+        String college,
+        String major,
         String avatarUrl,
+        String qq,
+        String signature,
         List<String> roles,
         List<String> permissions) {
 }

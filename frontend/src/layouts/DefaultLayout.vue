@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
+import { updateProfile } from '@/api/auth'
 import LoginPanel from '@/components/LoginPanel.vue'
+import ProfileDialog from '@/components/ProfileDialog.vue'
 import { useNotifyStore } from '@/stores/notify'
 import { useUserStore } from '@/stores/user'
 
@@ -28,7 +31,44 @@ const userStore = useUserStore()
 const notifyStore = useNotifyStore()
 const drawerVisible = ref(false)
 const loginDialogVisible = ref(false)
-// 首页（未登录落地页）不展示主导航行；登录后以教务查询为主要页面
+const profileDialogVisible = ref(false)
+
+// 首次登录且未绑定 QQ 号时，提示绑定 QQ 号以便下次直接凭 QQ 号登录
+const QQ_BIND_PROMPT_KEY = 'campus_qq_bind_prompted'
+const bindQqVisible = ref(false)
+const bindQqValue = ref('')
+const bindQqSaving = ref(false)
+
+function maybePromptBindQq(): void {
+  const user = userStore.user
+  if (!user || user.qq) return
+  if (sessionStorage.getItem(QQ_BIND_PROMPT_KEY)) return
+  sessionStorage.setItem(QQ_BIND_PROMPT_KEY, '1')
+  bindQqValue.value = ''
+  bindQqVisible.value = true
+}
+
+async function submitBindQq(): Promise<void> {
+  const user = userStore.user
+  if (!user) return
+  const qq = bindQqValue.value.trim()
+  if (!/^[1-9][0-9]{4,10}$/.test(qq)) {
+    ElMessage.warning('QQ 号应为 5-11 位数字且不以 0 开头')
+    return
+  }
+  bindQqSaving.value = true
+  try {
+    await updateProfile({ nickname: user.nickname, qq, signature: user.signature })
+    await userStore.loadMe()
+    ElMessage.success('QQ 号绑定成功，下次可使用 QQ 邮箱验证码登录')
+    bindQqVisible.value = false
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : 'QQ 号绑定失败')
+  } finally {
+    bindQqSaving.value = false
+  }
+}
+// 首页为登录前后共同的落地页；主导航与移动端菜单仅对已登录用户展示
 const isHomePage = computed(() => route.name === 'home')
 // 首页顶栏叠加在沉浸式 Hero 上：滚动前透明白字，滚动后恢复常规白底
 const homeScrolled = ref(false)
@@ -70,9 +110,8 @@ function goLogin() {
 }
 
 function onLoginSuccess() {
+  // 首页弹窗登录成功后直接留在首页，导航栏随之展开
   loginDialogVisible.value = false
-  // 登录后默认进入教务查询
-  router.push({ name: 'jw' })
 }
 
 function handleLogout() {
@@ -93,13 +132,24 @@ watch(
   },
 )
 
+watch(
+  () => userStore.user,
+  (user) => {
+    if (user) {
+      maybePromptBindQq()
+    }
+  },
+)
+
 onMounted(() => {
   if (userStore.isLoggedIn) {
     notifyStore.connect()
     if (!userStore.user) {
-      void userStore.loadMe().catch(() => {
+      void userStore.loadMe().then(() => maybePromptBindQq()).catch(() => {
         // 令牌失效时由 http 拦截器统一处理
       })
+    } else {
+      maybePromptBindQq()
     }
   }
   onWindowScroll()
@@ -118,7 +168,7 @@ onUnmounted(() => {
       :class="{ 'header--home': isHomePage, 'header--home-scrolled': isHomePage && homeScrolled }"
     >
       <div class="container header__inner">
-        <nav v-if="!isHomePage" class="nav" aria-label="主导航">
+        <nav v-if="userStore.isLoggedIn" class="nav" aria-label="主导航">
           <template v-for="item in navItems" :key="item.label">
             <router-link v-if="item.to" :to="item.to" class="nav__item" active-class="nav__item--active">
               {{ item.label }}
@@ -132,7 +182,12 @@ onUnmounted(() => {
 
         <div class="actions">
           <template v-if="userStore.isLoggedIn">
-            <span class="actions__name">{{ userStore.user?.nickname ?? '已登录用户' }}</span>
+            <button type="button" class="actions__user" title="个人资料" @click="profileDialogVisible = true">
+              <el-avatar :size="28" :src="userStore.user?.avatarUrl || undefined" class="actions__avatar">
+                {{ (userStore.user?.nickname || '同').slice(0, 1) }}
+              </el-avatar>
+              <span class="actions__name">{{ userStore.user?.nickname ?? '已登录用户' }}</span>
+            </button>
             <el-button size="small" @click="handleLogout">退出</el-button>
           </template>
           <button v-else type="button" class="login-btn" @click="goLogin">
@@ -143,7 +198,7 @@ onUnmounted(() => {
             </svg>
           </button>
           <button
-            v-if="!isHomePage"
+            v-if="userStore.isLoggedIn"
             class="menu-toggle"
             type="button"
             aria-label="打开导航菜单"
@@ -167,8 +222,28 @@ onUnmounted(() => {
       </div>
     </footer>
 
-    <el-dialog v-model="loginDialogVisible" title="登录" width="min(440px, 92vw)" destroy-on-close>
+    <el-dialog v-model="loginDialogVisible" title="登录" width="min(520px, 94vw)" destroy-on-close>
       <LoginPanel @success="onLoginSuccess" />
+    </el-dialog>
+
+    <ProfileDialog v-model="profileDialogVisible" />
+
+    <el-dialog v-model="bindQqVisible" title="绑定 QQ 号，下次使用 QQ 邮箱验证码登录" width="min(500px, 94vw)">
+      <p class="bind-qq-tip">
+        绑定 QQ 号后，下次登录无需再输入正方教务账号密码，只需输入 QQ 号并填写发送到 QQ号@qq.com 的邮箱验证码即可登录。
+        请填写本人真实可用的 QQ 号。
+      </p>
+      <el-input
+        v-model="bindQqValue"
+        maxlength="11"
+        inputmode="numeric"
+        placeholder="请输入 5-11 位 QQ 号"
+        @keyup.enter="submitBindQq"
+      />
+      <template #footer>
+        <el-button @click="bindQqVisible = false">暂不绑定</el-button>
+        <el-button type="primary" :loading="bindQqSaving" @click="submitBindQq">绑定</el-button>
+      </template>
     </el-dialog>
 
     <el-drawer v-model="drawerVisible" direction="ltr" size="260px" title="导航">
@@ -234,6 +309,17 @@ onUnmounted(() => {
   color: #ffffff;
 }
 
+/* 首页已登录时在透明顶栏上展示主导航：白字 + 半透明高亮 */
+.header--home:not(.header--home-scrolled) .nav__item {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.header--home:not(.header--home-scrolled) .nav__item:hover,
+.header--home:not(.header--home-scrolled) .nav__item--active {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
 .header--home:not(.header--home-scrolled) .login-btn {
   background: #ffffff;
   color: #0f172a;
@@ -272,7 +358,7 @@ onUnmounted(() => {
 .nav__item {
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 16.8px;
   color: var(--campus-text-secondary);
   white-space: nowrap;
   transition:
@@ -293,7 +379,7 @@ onUnmounted(() => {
   border-radius: 9px;
   background: #ef4444;
   color: #fff;
-  font-size: 11px;
+  font-size: 13.2px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -333,7 +419,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--campus-primary);
   color: #ffffff;
-  font-size: 13.5px;
+  font-size: 16.2px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -363,8 +449,36 @@ onUnmounted(() => {
 }
 
 .actions__name {
-  font-size: 14px;
+  font-size: 16.8px;
   color: var(--campus-text-secondary);
+}
+
+.bind-qq-tip {
+  margin: 0 0 14px;
+  color: var(--campus-text-secondary);
+  font-size: 15.6px;
+  line-height: 1.6;
+}
+
+.actions__user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.actions__user:hover .actions__name {
+  color: var(--campus-primary);
+}
+
+.actions__avatar {
+  flex-shrink: 0;
+  background: var(--campus-primary);
+  color: #ffffff;
+  font-size: 15.6px;
 }
 
 .menu-toggle {
@@ -396,7 +510,7 @@ onUnmounted(() => {
   border-top: 1px solid var(--campus-border);
   background: var(--campus-surface);
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .footer__inner {
@@ -421,7 +535,7 @@ onUnmounted(() => {
 .drawer-nav__item {
   padding: 10px 12px;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .drawer-nav__item--disabled {

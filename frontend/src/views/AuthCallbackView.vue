@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import { useUserStore } from '@/stores/user'
+import { resolveLoginRedirect } from '@/utils/redirect'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,13 +22,10 @@ onMounted(async () => {
   }
   try {
     await userStore.loginWithCode(code)
-    const redirect =
-      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
-        ? route.query.redirect
-        : '/jw'
-    // 登录成功后默认进入教务查询（显式传入的站内目标页面除外）
+    // 登录成功后默认进入首页，仅在携带站内目标地址时回跳原页面
+    const redirect = resolveLoginRedirect(route.query.redirect)
     ElMessage.success('登录成功')
-    await router.replace(redirect === '/' ? '/jw' : redirect)
+    await router.replace(redirect)
   } catch (error) {
     status.value = 'error'
     errorMessage.value = error instanceof Error ? error.message : '登录失败，请重试'
@@ -67,19 +65,19 @@ onMounted(async () => {
 
 .callback__title {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: 21.6px;
   font-weight: 600;
 }
 
 .callback__desc {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .callback__error {
   margin: 0 0 20px;
   color: #dc2626;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 </style>

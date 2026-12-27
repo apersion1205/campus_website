@@ -22,7 +22,7 @@ public record JwProperties(
         String autoSyncCron) {
 
     public Duration sessionTtlOrDefault() {
-        return sessionTtl == null ? Duration.ofHours(1) : sessionTtl;
+        return sessionTtl == null ? Duration.ofDays(7) : sessionTtl;
     }
 
     public Duration requestTimeoutOrDefault() {

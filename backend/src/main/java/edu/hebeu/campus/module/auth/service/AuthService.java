@@ -103,7 +103,11 @@ public class AuthService {
                 user.getStudentNo(),
                 user.getNickname(),
                 user.getRealName(),
+                user.getCollege(),
+                user.getMajor(),
                 user.getAvatarUrl(),
+                user.getQq(),
+                user.getSignature(),
                 loginUser.roles(),
                 loginUser.permissions());
     }

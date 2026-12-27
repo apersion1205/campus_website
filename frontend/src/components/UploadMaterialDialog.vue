@@ -47,7 +47,7 @@ async function submit() {
       }
     })
     await uploadMaterial(data)
-    ElMessage.success('已提交，等待管理员审核通过后展示')
+    ElMessage.success('已提交审核，可在「我的上传」中查看状态')
     form.title = ''
     form.contentMd = ''
     fileList.value = []
@@ -85,7 +85,7 @@ async function submit() {
         <el-upload v-model:file-list="fileList" :auto-upload="false" :limit="5" multiple>
           <el-button>选择文件</el-button>
           <template #tip>
-            <div class="upload-tip">支持 md / pdf / office 文档 / 压缩包 / 常见代码与图片，禁止可执行文件</div>
+            <div class="upload-tip">支持 md / pdf / epub / mobi / azw3 等电子书、office 文档、压缩包、常见代码与图片，禁止可执行文件</div>
           </template>
         </el-upload>
       </el-form-item>
@@ -99,7 +99,7 @@ async function submit() {
 
 <style scoped>
 .upload-tip {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 </style>

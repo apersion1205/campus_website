@@ -27,37 +27,37 @@ const router = createRouter({
           path: 'calendar',
           name: 'calendar',
           component: () => import('@/views/CalendarView.vue'),
-          meta: { title: '日历' },
+          meta: { title: '日历', requiresAuth: true },
         },
         {
           path: 'library',
           name: 'library',
           component: () => import('@/views/LibraryView.vue'),
-          meta: { title: '课程资料库' },
+          meta: { title: '课程资料库', requiresAuth: true },
         },
         {
           path: 'library/courses/:id',
           name: 'course-detail',
           component: () => import('@/views/CourseDetailView.vue'),
-          meta: { title: '课程详情' },
+          meta: { title: '课程详情', requiresAuth: true },
         },
         {
           path: 'library/materials/:id',
           name: 'material-detail',
           component: () => import('@/views/MaterialDetailView.vue'),
-          meta: { title: '资料详情' },
+          meta: { title: '资料详情', requiresAuth: true },
         },
         {
           path: 'library/platforms',
           name: 'platforms',
           component: () => import('@/views/PlatformsView.vue'),
-          meta: { title: '学习平台' },
+          meta: { title: '学习平台', requiresAuth: true },
         },
         {
           path: 'library/notices',
           name: 'notices',
           component: () => import('@/views/NoticesView.vue'),
-          meta: { title: '通知公告' },
+          meta: { title: '通知公告', requiresAuth: true },
         },
         {
           path: 'jw',
@@ -75,13 +75,13 @@ const router = createRouter({
           path: 'holes',
           name: 'holes',
           component: () => import('@/views/HolesView.vue'),
-          meta: { title: '树洞' },
+          meta: { title: '树洞', requiresAuth: true },
         },
         {
           path: 'feedback',
           name: 'feedback',
           component: () => import('@/views/FeedbackView.vue'),
-          meta: { title: '反馈与举报' },
+          meta: { title: '反馈与举报', requiresAuth: true },
         },
       ],
     },
@@ -181,10 +181,7 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
-  // 登录后以教务查询为主要页面：已登录访问首页时直接进入教务查询
-  if (to.name === 'home' && getAccessToken()) {
-    return { name: 'jw' }
-  }
+  // 首页为登录后落地页，保持停留；除首页、登录页、认证回调外的页面均需登录
   const requiresAuth = to.matched.some((record) => record.meta.requiresAuth)
   if (requiresAuth && !getAccessToken()) {
     return { name: 'login', query: { redirect: to.fullPath } }
@@ -202,7 +199,7 @@ router.beforeEach(async (to) => {
       }
     }
     if (requiredPermissions.some((permission) => !userStore.hasPermission(permission))) {
-      return { name: 'calendar' }
+      return { name: 'home' }
     }
   }
   return true

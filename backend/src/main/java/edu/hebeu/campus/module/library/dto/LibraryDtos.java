@@ -29,8 +29,11 @@ public final class LibraryDtos {
             @Pattern(regexp = "ACTIVE|HIDDEN", message = "状态只能是 ACTIVE 或 HIDDEN") String status) {
     }
 
+    public record TextbookImage(Long fileId, String name) {
+    }
+
     public record CourseView(Long id, String name, String teacher, Integer year, String description,
-                             String status, long materialCount) {
+                             String status, long materialCount, List<TextbookImage> textbookImages) {
     }
 
     public record CourseDetail(CourseView course, List<MaterialSummary> materials) {

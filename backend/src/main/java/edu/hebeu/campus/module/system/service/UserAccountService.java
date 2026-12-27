@@ -51,6 +51,15 @@ public class UserAccountService {
         return userMapper.selectOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getStudentNo, studentNo));
     }
 
+    public SysUser findByQq(String qq) {
+        if (qq == null || qq.isBlank()) {
+            return null;
+        }
+        return userMapper.selectOne(Wrappers.<SysUser>lambdaQuery()
+                .eq(SysUser::getQq, qq.trim())
+                .last("LIMIT 1"));
+    }
+
     /**
      * 统一身份认证通过后调用：按学号查找用户，不存在则自动创建并授予 USER 角色；
      * 学号与配置的引导管理员学号一致时额外授予 ADMIN 角色；同时刷新最近登录时间。

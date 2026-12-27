@@ -175,13 +175,13 @@ onMounted(load)
 
 .page-head h1 {
   margin: 0 0 4px;
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .page-head p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .form-row {

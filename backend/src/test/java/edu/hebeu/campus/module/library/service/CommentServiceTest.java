@@ -74,6 +74,24 @@ class CommentServiceTest {
         assertEquals(1, comment.getSensitiveHit());
         assertEquals("加微信", comment.getContent());
         assertEquals(1L, comment.getUserId());
+        verify(materialMapper, never()).update(any(), any());
+    }
+
+    @Test
+    void addPublishesNonSensitiveCommentImmediately() {
+        when(sensitiveWordService.contains(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
+        SysUser user = new SysUser();
+        user.setId(1L);
+        user.setNickname("同学0207");
+        when(userMapper.selectById(1L)).thenReturn(user);
+
+        CommentView view = service.addView(1L, 1L, "写得很清楚", null);
+
+        assertEquals(50L, view.id());
+        assertEquals(CommentService.STATUS_APPROVED, view.status());
+        assertEquals(0, view.sensitiveHit());
+        assertEquals("同学0207", view.nickname());
+        verify(materialMapper).update(isNull(), any());
     }
 
     @Test

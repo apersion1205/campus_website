@@ -4,6 +4,11 @@ import type { PageResult } from './http'
 export type MaterialCategory = 'COURSE' | 'RESOURCE'
 export type MaterialStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'HIDDEN'
 
+export interface TextbookImageView {
+  fileId: number
+  name?: string
+}
+
 export interface CourseView {
   id: number
   name: string
@@ -12,6 +17,12 @@ export interface CourseView {
   description?: string
   status?: string
   materialCount: number
+  textbookImages?: TextbookImageView[]
+}
+
+/** 图片内联查看地址（教材照、头像等） */
+export function fileViewUrl(fileId: number): string {
+  return `/api/v1/public/files/${fileId}/view`
 }
 
 export interface AttachmentView {
@@ -174,8 +185,8 @@ export function rateMaterial(id: number, score: number): Promise<void> {
   return post<void>(`/materials/${id}/rating`, { score })
 }
 
-export function addComment(id: number, content: string, parentId?: number): Promise<void> {
-  return post<void>(`/materials/${id}/comments`, { content, parentId })
+export function addComment(id: number, content: string, parentId?: number): Promise<CommentView> {
+  return post<CommentView>(`/materials/${id}/comments`, { content, parentId })
 }
 
 export function fetchMyFeedback(): Promise<FeedbackView[]> {

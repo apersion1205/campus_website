@@ -75,6 +75,38 @@ async function loadMine() {
 }
 
 const uploadVisible = ref(false)
+const editDialog = reactive({ visible: false, saving: false, id: 0, title: '', contentMd: '' })
+
+async function openEdit(row: MaterialSummary) {
+  editDialog.id = row.id
+  editDialog.title = row.title
+  editDialog.contentMd = ''
+  editDialog.visible = true
+  try {
+    const d = await lib.fetchMaterialDetail(row.id)
+    editDialog.contentMd = d.contentMd ?? ''
+  } catch {
+    // 正文加载失败时保留空正文，可仅修改标题
+  }
+}
+
+async function submitEdit() {
+  if (!editDialog.title.trim()) {
+    ElMessage.warning('请填写资料标题')
+    return
+  }
+  editDialog.saving = true
+  try {
+    await lib.updateMyMaterial(editDialog.id, { title: editDialog.title.trim(), contentMd: editDialog.contentMd })
+    ElMessage.success('已修改并重新提交审核')
+    editDialog.visible = false
+    await loadMine()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '提交失败')
+  } finally {
+    editDialog.saving = false
+  }
+}
 
 // ---------- 正版/付费资源 ----------
 const paidResources = ref<lib.PaidResourceView[]>([])
@@ -264,9 +296,19 @@ watch(tab, (value) => {
                 <h3>{{ course.name }}</h3>
                 <el-tag size="small" effect="plain">{{ course.year }} 年</el-tag>
               </div>
-              <p class="course-card__teacher">{{ course.teacher || '教师未填写' }}</p>
+              <p class="course-card__teacher">{{ course.teacher || '教师未填写' }} · 已发布资料 {{ course.materialCount }} 份</p>
+              <div v-if="course.textbookImages && course.textbookImages.length" class="course-card__textbook">
+                <img
+                  :src="lib.fileViewUrl(course.textbookImages[0].fileId)"
+                  :alt="course.textbookImages[0].name || `${course.name} 教材照`"
+                  loading="lazy"
+                />
+                <span v-if="course.textbookImages[0].name" class="course-card__textbook-name">
+                  {{ course.textbookImages[0].name }}
+                </span>
+              </div>
               <p class="course-card__desc">{{ course.description || '暂无简介' }}</p>
-              <span class="course-card__count">已发布资料 {{ course.materialCount }} 份</span>
+              <span class="course-card__count">查看课程资料 ›</span>
             </article>
             <p v-if="!courseLoading && courses.length === 0" class="empty-tip">没有找到匹配的课程</p>
           </div>
@@ -370,9 +412,10 @@ watch(tab, (value) => {
               </template>
             </el-table-column>
             <el-table-column prop="reviewRemark" label="审核意见" min-width="120" show-overflow-tooltip />
-            <el-table-column label="操作" width="130" fixed="right">
+            <el-table-column label="操作" width="190" fixed="right">
               <template #default="{ row }">
-                <el-button v-if="row.status === 'APPROVED' || row.status === 'HIDDEN'" link type="primary" @click="goMaterial(row.id)">查看</el-button>
+                <el-button link type="primary" @click="goMaterial(row.id)">查看</el-button>
+                <el-button v-if="row.status === 'REJECTED'" link type="warning" @click="openEdit(row)">修改重提</el-button>
                 <el-button link type="danger" @click="removeMine(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -382,6 +425,27 @@ watch(tab, (value) => {
     </div>
 
     <UploadMaterialDialog v-model="uploadVisible" category="RESOURCE" @uploaded="loadResources" />
+
+    <el-dialog v-model="editDialog.visible" title="修改并重新提交审核" width="min(560px, 92vw)">
+      <el-form label-position="top">
+        <el-form-item label="资料标题" required>
+          <el-input v-model="editDialog.title" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="Markdown 正文">
+          <el-input
+            v-model="editDialog.contentMd"
+            type="textarea"
+            :rows="8"
+            maxlength="50000"
+            placeholder="可修改正文内容"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="editDialog.saving" @click="submitEdit">提交审核</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="bindDialog.visible" title="绑定本人已购账号的个人令牌" width="min(520px, 92vw)">
       <p class="paid-tip">
@@ -410,13 +474,13 @@ watch(tab, (value) => {
 
 .page-head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .page-head p {
   margin: 0 0 14px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .search-row {
@@ -458,19 +522,43 @@ watch(tab, (value) => {
 
 .course-card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 19.2px;
 }
 
 .course-card__teacher {
   margin: 4px 0 8px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
+}
+
+.course-card__textbook {
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.course-card__textbook img {
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--campus-border);
+  background: var(--campus-bg);
+}
+
+.course-card__textbook-name {
+  font-size: 14.4px;
+  color: var(--campus-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .course-card__desc {
   margin: 0 0 10px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -479,7 +567,7 @@ watch(tab, (value) => {
 }
 
 .course-card__count {
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-primary);
 }
 
@@ -514,13 +602,13 @@ watch(tab, (value) => {
 
 .material-card h3 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .material-card__meta {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .material-card__stats {
@@ -528,13 +616,13 @@ watch(tab, (value) => {
   flex-direction: column;
   align-items: flex-end;
   gap: 2px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
 }
 
 .empty-tip {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   padding: 12px 0;
 }
 
@@ -558,7 +646,7 @@ watch(tab, (value) => {
 .paid-tip {
   margin: 0 0 12px;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   line-height: 1.6;
 }
 
@@ -588,18 +676,18 @@ watch(tab, (value) => {
 
 .paid-card__head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 19.2px;
 }
 
 .paid-card__vendor {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .paid-card__desc {
   margin: 0 0 6px;
-  font-size: 13px;
+  font-size: 15.6px;
   line-height: 1.6;
 }
 

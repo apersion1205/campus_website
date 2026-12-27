@@ -554,7 +554,7 @@ onUnmounted(() => {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   background: rgba(255, 255, 255, 0.14);
-  font-size: 12px;
+  font-size: 14.4px;
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.92);
 }
@@ -562,7 +562,7 @@ onUnmounted(() => {
 .hero__title {
   margin: 0 0 14px;
   font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
-  font-size: clamp(40px, 6vw, 72px);
+  font-size: clamp(48px, 6vw, 86.4px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: 0.04em;
@@ -573,7 +573,7 @@ onUnmounted(() => {
 .hero__sub {
   margin: 0 0 34px;
   max-width: 620px;
-  font-size: 16px;
+  font-size: 19.2px;
   line-height: 1.7;
   color: rgba(255, 255, 255, 0.9);
 }
@@ -606,14 +606,14 @@ onUnmounted(() => {
 }
 
 .hero-card__eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.12em;
   color: #0d9488;
 }
 
 .hero-card__heading strong {
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: #0f172a;
 }
@@ -626,7 +626,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.8);
   border: 1px solid #e2e8f0;
-  font-size: 11px;
+  font-size: 13.2px;
   color: #64748b;
   white-space: nowrap;
 }
@@ -651,14 +651,14 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 16.2px;
   color: #273244;
   transition: color 0.15s ease;
 }
 
 .hero-card__date {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
 }
@@ -669,7 +669,7 @@ onUnmounted(() => {
 
 .hero-card__empty {
   margin: 12px 0;
-  font-size: 13px;
+  font-size: 15.6px;
   color: #94a3b8;
 }
 
@@ -699,7 +699,7 @@ onUnmounted(() => {
 
 .sec-tag {
   margin-bottom: 8px;
-  font-size: 11px;
+  font-size: 13.2px;
   font-weight: 600;
   letter-spacing: 0.16em;
   color: #0d9488;
@@ -707,7 +707,7 @@ onUnmounted(() => {
 
 .sec-head h2 {
   margin: 0 0 8px;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(28.8px, 3vw, 38.4px);
   font-weight: 700;
   letter-spacing: -0.01em;
   color: #0f172a;
@@ -715,7 +715,7 @@ onUnmounted(() => {
 
 .sec-head p {
   margin: 0;
-  font-size: 14px;
+  font-size: 16.8px;
   color: #64748b;
 }
 
@@ -733,7 +733,7 @@ onUnmounted(() => {
   border: 1px solid #e2e8f0;
   background: #ffffff;
   color: #475569;
-  font-size: 13px;
+  font-size: 15.6px;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
@@ -743,7 +743,7 @@ onUnmounted(() => {
 
 .pfilter sup {
   margin-left: 3px;
-  font-size: 10px;
+  font-size: 12px;
   opacity: 0.65;
   font-variant-numeric: tabular-nums;
 }
@@ -768,7 +768,7 @@ onUnmounted(() => {
   padding: 24px 0;
   text-align: center;
   color: #8792a6;
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 /* ---------- 常用服务卡片（4 列网格） ---------- */
@@ -860,13 +860,13 @@ onUnmounted(() => {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.18);
   border: 1px solid rgba(255, 255, 255, 0.26);
-  font-size: 10.5px;
+  font-size: 12.6px;
   color: rgba(255, 255, 255, 0.94);
 }
 
 .service-card__arrow {
   margin-left: auto;
-  font-size: 15px;
+  font-size: 18px;
   color: rgba(255, 255, 255, 0.9);
   transition: transform 0.2s ease;
 }
@@ -879,7 +879,7 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
   font-family: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', Georgia, serif;
-  font-size: 28px;
+  font-size: 33.6px;
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -891,7 +891,7 @@ onUnmounted(() => {
 }
 
 .service-card__name--long {
-  font-size: 21px;
+  font-size: 25.2px;
   letter-spacing: 0;
 }
 
@@ -901,7 +901,7 @@ onUnmounted(() => {
 
 .service-card__copy strong {
   display: block;
-  font-size: 16px;
+  font-size: 19.2px;
   font-weight: 600;
   color: #0f172a;
 }
@@ -912,7 +912,7 @@ onUnmounted(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: 15px;
   line-height: 1.55;
   color: #64748b;
 }
@@ -954,7 +954,7 @@ onUnmounted(() => {
   margin-bottom: 5px;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 13.2px;
 }
 
 .news-item__tag--notice {
@@ -972,7 +972,7 @@ onUnmounted(() => {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 14.5px;
+  font-size: 17.4px;
   font-weight: 600;
   line-height: 1.45;
   color: #1e293b;
@@ -984,7 +984,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: 14.4px;
   color: #94a3b8;
   font-variant-numeric: tabular-nums;
 }
@@ -1046,7 +1046,7 @@ onUnmounted(() => {
   border: 1px solid #dbe2ec;
   background: #ffffff;
   color: #334155;
-  font-size: 13px;
+  font-size: 15.6px;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
@@ -1077,7 +1077,7 @@ onUnmounted(() => {
   background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(12px);
   color: #334155;
-  font-size: 26px;
+  font-size: 31.2px;
   line-height: 1;
   cursor: pointer;
   box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
@@ -1113,7 +1113,7 @@ onUnmounted(() => {
 .notice-detail__meta {
   margin: 0 0 12px;
   color: var(--el-text-color-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .notice-detail__meta a {
@@ -1128,7 +1128,7 @@ onUnmounted(() => {
 
 .notice-detail__attachments {
   margin-top: 16px;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 /* ---------- 响应式 ---------- */
@@ -1166,7 +1166,7 @@ onUnmounted(() => {
   }
 
   .hero__sub {
-    font-size: 14px;
+    font-size: 16.8px;
   }
 
   .hero-card {
@@ -1185,7 +1185,7 @@ onUnmounted(() => {
   .stage-arrow {
     width: 38px;
     height: 38px;
-    font-size: 20px;
+    font-size: 24px;
   }
 
   .stage-arrow--left {

@@ -22,6 +22,7 @@ import edu.hebeu.campus.security.LoginUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -88,6 +90,23 @@ public class AdminLibraryController {
     public Result<Void> deleteCourse(@PathVariable Long id) {
         courseService.delete(id);
         return Result.ok();
+    }
+
+    @PreAuthorize("hasAuthority('course:manage')")
+    @Operation(summary = "上传课程教材照（multipart：image，name 可选）")
+    @PostMapping(value = "/courses/{id}/textbook-images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public Result<CourseView> uploadTextbookImage(@PathVariable Long id,
+                                                  @RequestParam("image") MultipartFile image,
+                                                  @RequestParam(required = false) String name,
+                                                  @AuthenticationPrincipal LoginUser principal) {
+        return Result.ok(courseService.addTextbookImage(id, image, name, principal.id()));
+    }
+
+    @PreAuthorize("hasAuthority('course:manage')")
+    @Operation(summary = "删除课程教材照")
+    @DeleteMapping("/courses/{id}/textbook-images/{fileId}")
+    public Result<CourseView> deleteTextbookImage(@PathVariable Long id, @PathVariable Long fileId) {
+        return Result.ok(courseService.removeTextbookImage(id, fileId));
     }
 
     // ---------- 资料审核 ----------

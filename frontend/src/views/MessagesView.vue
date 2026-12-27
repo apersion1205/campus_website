@@ -497,13 +497,13 @@ onBeforeUnmount(() => {
 
 .head h1 {
   margin: 0 0 4px;
-  font-size: 22px;
+  font-size: 26.4px;
 }
 
 .head p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
 }
 
 .inbox {
@@ -556,14 +556,14 @@ onBeforeUnmount(() => {
 
 .side__label {
   margin: 8px 4px 2px;
-  font-size: 12px;
+  font-size: 14.4px;
   font-weight: 600;
   color: var(--campus-text-secondary);
 }
 
 .side__empty {
   margin: 4px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -598,7 +598,7 @@ onBeforeUnmount(() => {
 }
 
 .side-conv__name {
-  font-size: 14px;
+  font-size: 16.8px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -606,14 +606,14 @@ onBeforeUnmount(() => {
 
 .side-conv__time {
   flex-shrink: 0;
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--campus-text-secondary);
 }
 
 .side-conv__preview {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 14.4px;
   color: var(--campus-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -631,7 +631,7 @@ onBeforeUnmount(() => {
   border-radius: 9px;
   background: #ef4444;
   color: #fff;
-  font-size: 11px;
+  font-size: 13.2px;
   font-weight: 600;
 }
 
@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
   padding: 0 6px;
   border: none;
   background: transparent;
-  font-size: 22px;
+  font-size: 26.4px;
   line-height: 1;
   color: var(--campus-text-secondary);
   cursor: pointer;
@@ -710,7 +710,7 @@ onBeforeUnmount(() => {
 .msg__text {
   margin: 0;
   white-space: pre-wrap;
-  font-size: 14px;
+  font-size: 16.8px;
   line-height: 1.6;
 }
 
@@ -733,7 +733,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: transparent;
   color: inherit;
-  font-size: 12px;
+  font-size: 14.4px;
   text-align: left;
   cursor: pointer;
   opacity: 0.9;
@@ -745,7 +745,7 @@ onBeforeUnmount(() => {
 }
 
 .msg__time {
-  font-size: 11px;
+  font-size: 13.2px;
   color: var(--campus-text-secondary);
 }
 
@@ -804,17 +804,17 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: 18px;
 }
 
 .ann-item p {
   margin: 0;
   color: var(--campus-text-secondary);
-  font-size: 12px;
+  font-size: 14.4px;
 }
 
 .ann-item__arrow {
-  font-size: 18px;
+  font-size: 21.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -824,7 +824,7 @@ onBeforeUnmount(() => {
 
 .ann-detail__meta {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: 15.6px;
   color: var(--campus-text-secondary);
 }
 
@@ -833,7 +833,7 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.75;
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .placeholder {
@@ -844,7 +844,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 6px;
   color: var(--campus-text-secondary);
-  font-size: 14px;
+  font-size: 16.8px;
 }
 
 .placeholder p {
@@ -853,7 +853,7 @@ onBeforeUnmount(() => {
 
 .empty {
   color: var(--campus-text-secondary);
-  font-size: 13px;
+  font-size: 15.6px;
   text-align: center;
 }
 

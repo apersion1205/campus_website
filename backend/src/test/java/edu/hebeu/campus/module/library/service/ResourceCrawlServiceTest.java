@@ -8,6 +8,8 @@ import edu.hebeu.campus.module.library.dto.ResourceDtos.CrawlResult;
 import edu.hebeu.campus.module.library.dto.ResourceDtos.ResourceSourceRequest;
 import edu.hebeu.campus.module.library.entity.ResourceSource;
 import edu.hebeu.campus.module.library.mapper.ResourceSourceMapper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -40,6 +43,9 @@ class ResourceCrawlServiceTest {
 
     private static HttpServer server;
     private static int port;
+    private static byte[] blankPdf;
+    private static final String CHINESE_ARTICLE = "# 示例教程\n\n" + "这是一篇介绍数据结构与算法基础的中文技术文章，内容覆盖线性表、树、图、查找与排序等知识点。\n\n".repeat(30);
+    private static final String CHINESE_GUIDE = "# 白名单文档\n\n" + "这是白名单直链提供的中文科普文章，用于说明计算机系统的基础原理与常见实践方法。\n\n".repeat(30);
     private static final AtomicReference<String> lastRawPath = new AtomicReference<>();
 
     @Mock
@@ -51,13 +57,14 @@ class ResourceCrawlServiceTest {
 
     @BeforeAll
     static void startServer() throws IOException {
+        blankPdf = createBlankPdf();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/repos/open/demo", exchange -> {
             if (exchange.getRequestURI().getPath().contains("/git/blobs/")) {
                 String path = exchange.getRequestURI().getPath();
                 byte[] bytes = path.endsWith("sha-pdf")
-                        ? "%PDF-1.4 fake pdf content".getBytes(StandardCharsets.UTF_8)
-                        : "# 示例教程\n\n这是开源的 Markdown 资料内容。\n".getBytes(StandardCharsets.UTF_8);
+                        ? blankPdf
+                        : CHINESE_ARTICLE.getBytes(StandardCharsets.UTF_8);
                 String encoded = java.util.Base64.getEncoder().encodeToString(bytes);
                 respondJson(exchange, "{\"encoding\":\"base64\",\"content\":\"" + encoded + "\"}");
                 return;
@@ -67,7 +74,7 @@ class ResourceCrawlServiceTest {
                         {"tree":[
                           {"path":"README.md","type":"blob","size":120,"sha":"sha-readme"},
                           {"path":"docs/guide.md","type":"blob","size":200,"sha":"sha-guide"},
-                          {"path":"docs/manual.pdf","type":"blob","size":300,"sha":"sha-pdf"},
+                          {"path":"docs/中文手册.pdf","type":"blob","size":300,"sha":"sha-pdf"},
                           {"path":"node_modules/pkg/readme.md","type":"blob","size":10,"sha":"sha-skip"},
                           {"path":".github/CONTRIBUTING.md","type":"blob","size":10,"sha":"sha-skip"}
                         ]}""");
@@ -89,10 +96,18 @@ class ResourceCrawlServiceTest {
                 ]}"""));
         server.createContext("/robots.txt", exchange -> respondText(exchange, 200,
                 "User-agent: *\nDisallow: /private\n"));
-        server.createContext("/docs/guide.md", exchange -> respondText(exchange, 200, "# 白名单文档\n\n正文内容"));
+        server.createContext("/docs/guide.md", exchange -> respondText(exchange, 200, CHINESE_GUIDE));
         server.createContext("/private/secret.md", exchange -> respondText(exchange, 200, "# 不应被抓取"));
         server.start();
         port = server.getAddress().getPort();
+    }
+
+    private static byte[] createBlankPdf() throws IOException {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            document.save(out);
+            return out.toByteArray();
+        }
     }
 
     @AfterAll
@@ -156,7 +171,7 @@ class ResourceCrawlServiceTest {
         assertEquals(0, result.failed());
         assertTrue(s.getLastResult().contains("新增 3"));
         verify(writer, org.mockito.Mockito.times(2)).saveMarkdown(eq("示例教程"), anyString(), anyString(), eq("open/demo"), eq("MIT"), eq(true));
-        verify(writer).savePdf(eq("manual"), any(byte[].class), anyString(), eq("open/demo"), eq("MIT"), eq(true));
+        verify(writer).savePdf(eq("中文手册"), any(byte[].class), anyString(), eq("open/demo"), eq("MIT"), eq(true));
         assertFalse(s.getLastResult().contains("node_modules"));
     }
 
@@ -274,5 +289,26 @@ class ResourceCrawlServiceTest {
         assertTrue(ResourceCrawlService.isPathAllowedByRobots(robots, "/docs/a"));
         assertTrue(ResourceCrawlService.isPathAllowedByRobots("User-agent: CampusWebsiteBot\nDisallow: /secret\n", "/docs/a"));
         assertFalse(ResourceCrawlService.isPathAllowedByRobots("User-agent: CampusWebsiteBot\nDisallow: /secret\n", "/secret/x"));
+    }
+
+    @Test
+    void languageAndContentQualityFilters() {
+        assertTrue(ResourceCrawlService.isUsableChineseArticle(CHINESE_ARTICLE));
+        // 英文内容（含少量汉字）拒绝
+        String english = "# Java Guide\n\n" + "This is an English technical article about Java collections and concurrency. ".repeat(40);
+        assertFalse(ResourceCrawlService.isUsableChineseArticle(english));
+        // 以链接为主的书单列表拒绝
+        StringBuilder linkList = new StringBuilder("# 推荐书单\n\n");
+        for (int i = 0; i < 20; i++) {
+            linkList.append("- [经典书籍").append(i).append("](https://example.com/book/").append(i).append(")\n");
+        }
+        linkList.append("这是一些中文说明文字。".repeat(60));
+        assertFalse(ResourceCrawlService.isUsableChineseArticle(linkList.toString()));
+        // 过短的片段拒绝
+        assertFalse(ResourceCrawlService.isUsableChineseArticle("# 示例教程\n\n这是开源的 Markdown 资料内容。"));
+        // PDF：结构不合法拒绝；合法但英文文件名且无文本层拒绝；中文文件名可接受
+        assertFalse(ResourceCrawlService.isUsableChinesePdf("%PDF-1.4 fake".getBytes(StandardCharsets.UTF_8), "中文.pdf"));
+        assertFalse(ResourceCrawlService.isUsableChinesePdf(blankPdf, "docs/manual.pdf"));
+        assertTrue(ResourceCrawlService.isUsableChinesePdf(blankPdf, "docs/中文手册.pdf"));
     }
 }

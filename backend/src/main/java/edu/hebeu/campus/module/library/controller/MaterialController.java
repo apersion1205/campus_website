@@ -85,13 +85,13 @@ public class MaterialController {
         return Result.ok();
     }
 
-    @Operation(summary = "发表评论（进入待审核，命中敏感词自动标记）")
+    @Operation(summary = "发表评论（未命中敏感词直接展示，命中敏感词进入待审核）")
     @PostMapping("/materials/{id}/comments")
-    public Result<Void> comment(@AuthenticationPrincipal LoginUser principal,
-                                @PathVariable Long id,
-                                @Valid @RequestBody CommentRequest request) {
-        commentService.add(principal.id(), id, request.content(), request.parentId());
-        return Result.ok();
+    public Result<edu.hebeu.campus.module.library.dto.LibraryDtos.CommentView> comment(
+            @AuthenticationPrincipal LoginUser principal,
+            @PathVariable Long id,
+            @Valid @RequestBody CommentRequest request) {
+        return Result.ok(commentService.addView(principal.id(), id, request.content(), request.parentId()));
     }
 
     @Operation(summary = "我的反馈列表")

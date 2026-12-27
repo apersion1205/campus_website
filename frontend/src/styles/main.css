@@ -8,8 +8,25 @@
   --campus-text-secondary: #5b6475;
   --campus-border: #e4e8f0;
   --campus-radius: 12px;
-  --campus-header-height: 60px;
+  --campus-header-height: 72px;
   --campus-max-width: 1200px;
+
+  /* Element Plus 字号与控件尺寸按 1.2 倍温和放大 */
+  --el-font-size-extra-large: 24px;
+  --el-font-size-large: 21.6px;
+  --el-font-size-medium: 19.2px;
+  --el-font-size-base: 16.8px;
+  --el-font-size-small: 15.6px;
+  --el-font-size-extra-small: 14.4px;
+  --el-component-size-large: 48px;
+  --el-component-size: 38.4px;
+  --el-component-size-small: 28.8px;
+  --el-dialog-content-font-size: 16.8px;
+  --el-alert-title-font-size: 16.8px;
+  --el-alert-title-with-description-font-size: 19.2px;
+  --el-alert-description-font-size: 16.8px;
+  --el-checkbox-font-size: 16.8px;
+  --el-badge-font-size: 14.4px;
 }
 
 * {
@@ -27,7 +44,7 @@ body {
   font-family:
     'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', 'Noto Sans SC', system-ui, -apple-system,
     'Segoe UI', Roboto, sans-serif;
-  font-size: 15px;
+  font-size: 18px;
   line-height: 1.6;
   color: var(--campus-text);
   background: var(--campus-bg);
@@ -37,6 +54,19 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* Element Plus 标签字号/高度按 1.2 倍放大 */
+.el-tag {
+  --el-tag-font-size: 14.4px;
+  height: 29px;
+  padding: 0 11px;
+}
+
+.el-tag--small {
+  --el-tag-font-size: 13.2px;
+  height: 24px;
+  padding: 0 9px;
 }
 
 button,
