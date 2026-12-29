@@ -57,6 +57,10 @@ public class ResourceCrawlService {
     private static final String UA = "Mozilla/5.0 (compatible; CampusWebsiteBot/1.0; +https://campus.example)";
     private static final Pattern REPO_PATTERN = Pattern.compile("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
     private static final Pattern H1_PATTERN = Pattern.compile("(?m)^#\\s+(.+?)\\s*#*\\s*$");
+    /** Markdown 文件开头的 YAML front matter（如 VuePress/VitePress 文档的 --- 元数据块） */
+    private static final Pattern FRONT_MATTER_PATTERN =
+            Pattern.compile("\\A\\uFEFF?---\\s*\\r?\\n(.*?)\\r?\\n(?:---|\\.\\.\\.)\\s*(?:\\r?\\n|\\z)", Pattern.DOTALL);
+    private static final Pattern FRONT_MATTER_TITLE_PATTERN = Pattern.compile("(?m)^title\\s*:\\s*(.+?)\\s*$");
     private static final Set<String> ALLOWED_LICENSES = Set.of(
             "MIT", "APACHE-2.0", "BSD-2-CLAUSE", "BSD-3-CLAUSE", "ISC", "MPL-2.0",
             "CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "UNLICENSE");
@@ -400,13 +404,15 @@ public class ResourceCrawlService {
                 }
                 boolean saved;
                 if ("md".equals(candidate.kind)) {
-                    String text = new String(bytes, StandardCharsets.UTF_8);
+                    String rawText = new String(bytes, StandardCharsets.UTF_8);
+                    String text = stripFrontMatter(rawText);
                     // 仅保留中文、有实质内容的技术文章/科普文章，过滤英文文档与纯书单/链接列表
                     if (!isUsableChineseArticle(text)) {
                         counter.skipped++;
                         continue;
                     }
-                    String title = extractTitle(text, fallbackTitle(candidate.path));
+                    String fmTitle = extractFrontMatterTitle(rawText);
+                    String title = extractTitle(text, fmTitle != null ? fmTitle : fallbackTitle(candidate.path));
                     String content = withAttribution(text, repo, sourceUrl, license);
                     saved = writer.saveMarkdown(title, content, sourceUrl, repo, license, approved(source)) != null;
                 } else {
@@ -486,12 +492,14 @@ public class ResourceCrawlService {
         String host = finalUri.getHost();
         String sourceName = source.getName() == null || source.getName().isBlank() ? host : source.getName();
         if (isMarkdown) {
-            String text = new String(resp.body, StandardCharsets.UTF_8);
+            String rawText = new String(resp.body, StandardCharsets.UTF_8);
+            String text = stripFrontMatter(rawText);
             if (contentType.contains("text/html") || !isUsableChineseArticle(text)) {
                 counter.skipped++;
                 return;
             }
-            String title = extractTitle(text, fallbackTitle(path));
+            String fmTitle = extractFrontMatterTitle(rawText);
+            String title = extractTitle(text, fmTitle != null ? fmTitle : fallbackTitle(path));
             String content = withAttribution(text, sourceName, sourceUrl, source.getLicense());
             Long id = writer.saveMarkdown(title, content, sourceUrl, sourceName, source.getLicense(), approved(source));
             if (id == null) {
@@ -707,6 +715,35 @@ public class ResourceCrawlService {
                 + ">，许可证：" + licenseText + "。如有侵权请联系管理员下架。\n";
         String result = body + attribution;
         return result.length() > MAX_CONTENT_CHARS ? result.substring(0, MAX_CONTENT_CHARS) : result;
+    }
+
+    /** 去除 Markdown 开头的 YAML front matter，避免元数据被当作正文展示 */
+    static String stripFrontMatter(String markdown) {
+        if (markdown == null) {
+            return null;
+        }
+        return FRONT_MATTER_PATTERN.matcher(markdown).replaceFirst("");
+    }
+
+    /** 从 YAML front matter 中提取 title 字段（去掉首尾引号），没有则返回 null */
+    static String extractFrontMatterTitle(String markdown) {
+        if (markdown == null) {
+            return null;
+        }
+        Matcher fm = FRONT_MATTER_PATTERN.matcher(markdown);
+        if (!fm.find()) {
+            return null;
+        }
+        Matcher title = FRONT_MATTER_TITLE_PATTERN.matcher(fm.group(1));
+        if (!title.find()) {
+            return null;
+        }
+        String value = title.group(1).trim();
+        if (value.length() >= 2 && ((value.startsWith("\"") && value.endsWith("\""))
+                || (value.startsWith("'") && value.endsWith("'")))) {
+            value = value.substring(1, value.length() - 1).trim();
+        }
+        return value.isEmpty() ? null : value;
     }
 
     private static String extractTitle(String markdown, String fallback) {

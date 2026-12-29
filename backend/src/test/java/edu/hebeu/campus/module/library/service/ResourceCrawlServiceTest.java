@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -289,6 +290,21 @@ class ResourceCrawlServiceTest {
         assertTrue(ResourceCrawlService.isPathAllowedByRobots(robots, "/docs/a"));
         assertTrue(ResourceCrawlService.isPathAllowedByRobots("User-agent: CampusWebsiteBot\nDisallow: /secret\n", "/docs/a"));
         assertFalse(ResourceCrawlService.isPathAllowedByRobots("User-agent: CampusWebsiteBot\nDisallow: /secret\n", "/secret/x"));
+    }
+
+    @Test
+    void stripsYamlFrontMatterAndUsesItsTitle() {
+        String md = "---\ntitle: \"RAG 专题：文档处理与检索\"\ndescription: 学习路线\ntag:\n  - RAG\n---\n\n# 正文标题\n\n正文内容。";
+        assertEquals("# 正文标题\n\n正文内容。", ResourceCrawlService.stripFrontMatter(md));
+        assertEquals("RAG 专题：文档处理与检索", ResourceCrawlService.extractFrontMatterTitle(md));
+        // 没有 front matter 的普通文章保持不变
+        String plain = "# 普通标题\n\n正文";
+        assertEquals(plain, ResourceCrawlService.stripFrontMatter(plain));
+        assertNull(ResourceCrawlService.extractFrontMatterTitle(plain));
+        // 仅开头分隔线、缺少结束分隔线时不误删
+        String broken = "---\n不是元数据";
+        assertEquals(broken, ResourceCrawlService.stripFrontMatter(broken));
+        assertNull(ResourceCrawlService.extractFrontMatterTitle(broken));
     }
 
     @Test
