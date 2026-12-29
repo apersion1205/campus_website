@@ -165,4 +165,10 @@ public class MessageController {
     public Result<Map<String, Long>> announcementUnreadCount(@AuthenticationPrincipal LoginUser principal) {
         return Result.ok(Map.of("count", announcementService.unreadCount(principal.id())));
     }
+
+    @Operation(summary = "当前用户未读的重要公告（登录后强制弹窗提醒）")
+    @GetMapping("/announcements/important-unread")
+    public Result<List<AnnouncementView>> importantUnreadAnnouncements(@AuthenticationPrincipal LoginUser principal) {
+        return Result.ok(announcementService.importantUnread(principal.id()));
+    }
 }

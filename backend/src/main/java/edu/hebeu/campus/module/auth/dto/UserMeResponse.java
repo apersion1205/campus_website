@@ -15,6 +15,8 @@ public record UserMeResponse(
         String avatarUrl,
         String qq,
         String signature,
+        Boolean showCollegeMajor,
+        Boolean showActivity,
         List<String> roles,
         List<String> permissions) {
 }

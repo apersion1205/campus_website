@@ -76,22 +76,45 @@ public class MaterialController {
         return Result.ok();
     }
 
-    @Operation(summary = "资料评分（1-5 星，每人每条资料一条评分，可修改）")
+    @Operation(summary = "资料评分（1-5 星，可反复修改，返回最新评分与均分）")
     @PostMapping("/materials/{id}/rating")
-    public Result<Void> rate(@AuthenticationPrincipal LoginUser principal,
-                             @PathVariable Long id,
-                             @Valid @RequestBody RatingRequest request) {
-        materialService.rate(principal.id(), id, request.score());
-        return Result.ok();
+    public Result<edu.hebeu.campus.module.library.dto.LibraryDtos.RatingResult> rate(
+            @AuthenticationPrincipal LoginUser principal,
+            @PathVariable Long id,
+            @Valid @RequestBody RatingRequest request) {
+        return Result.ok(materialService.rate(principal.id(), id, request.score()));
     }
 
-    @Operation(summary = "发表评论（未命中敏感词直接展示，命中敏感词进入待审核）")
+    @Operation(summary = "资料点赞 / 取消点赞（幂等切换）")
+    @PostMapping("/materials/{id}/like")
+    public Result<edu.hebeu.campus.module.library.dto.LibraryDtos.LikeResult> likeMaterial(
+            @AuthenticationPrincipal LoginUser principal,
+            @PathVariable Long id) {
+        return Result.ok(materialService.toggleLike(principal.id(), id));
+    }
+
+    @Operation(summary = "发表评论或回复评论（未命中敏感词直接展示，命中敏感词进入待审核）")
     @PostMapping("/materials/{id}/comments")
     public Result<edu.hebeu.campus.module.library.dto.LibraryDtos.CommentView> comment(
             @AuthenticationPrincipal LoginUser principal,
             @PathVariable Long id,
             @Valid @RequestBody CommentRequest request) {
         return Result.ok(commentService.addView(principal.id(), id, request.content(), request.parentId()));
+    }
+
+    @Operation(summary = "评论点赞 / 取消点赞（幂等切换）")
+    @PostMapping("/materials/comments/{commentId}/like")
+    public Result<edu.hebeu.campus.module.library.dto.LibraryDtos.LikeResult> likeComment(
+            @AuthenticationPrincipal LoginUser principal,
+            @PathVariable Long commentId) {
+        return Result.ok(commentService.toggleLike(principal.id(), commentId));
+    }
+
+    @Operation(summary = "删除本人发表的评论")
+    @DeleteMapping("/materials/comments/{commentId}")
+    public Result<Void> deleteComment(@AuthenticationPrincipal LoginUser principal, @PathVariable Long commentId) {
+        commentService.deleteOwn(principal.id(), commentId);
+        return Result.ok();
     }
 
     @Operation(summary = "我的反馈列表")

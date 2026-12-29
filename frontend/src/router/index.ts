@@ -18,10 +18,10 @@ const router = createRouter({
           meta: { title: '首页' },
         },
         {
+          // 不再提供独立登录页：统一回到首页并自动弹出登录对话框
           path: 'login',
           name: 'login',
-          component: () => import('@/views/LoginView.vue'),
-          meta: { title: '登录' },
+          redirect: (to) => ({ name: 'home', query: { ...to.query, login: '1' } }),
         },
         {
           path: 'calendar',
@@ -82,6 +82,18 @@ const router = createRouter({
           name: 'feedback',
           component: () => import('@/views/FeedbackView.vue'),
           meta: { title: '反馈与举报', requiresAuth: true },
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('@/views/ProfileView.vue'),
+          meta: { title: '个人资料', requiresAuth: true },
+        },
+        {
+          path: 'users/:id',
+          name: 'user-profile',
+          component: () => import('@/views/UserProfileView.vue'),
+          meta: { title: '个人主页', requiresAuth: true },
         },
       ],
     },

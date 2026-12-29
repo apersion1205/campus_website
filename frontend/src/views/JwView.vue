@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import * as jwApi from '@/api/jw'
-import type { JwCourse, JwExam, JwGrade, JwGradeSort, JwStatus, JwTerm } from '@/api/jw'
+import type { JwCourse, JwExam, JwGrade, JwGradeSort, JwStatus, JwStudentProfile, JwTerm } from '@/api/jw'
 import { useUserStore } from '@/stores/user'
 import { formatDateTime } from '@/utils/format'
 import { sectionTimeRange } from '@/utils/sections'
@@ -18,6 +18,8 @@ const WEEK_TYPE_LABEL: Record<string, string> = { ALL: '周', ODD: '单周', EVE
 
 const status = ref<JwStatus | null>(null)
 const statusLoading = ref(false)
+const studentProfile = ref<JwStudentProfile | null>(null)
+const profileLoading = ref(false)
 const term = ref<JwTerm | null>(null)
 const activeTab = ref<'grades' | 'timetable' | 'exams'>('grades')
 
@@ -64,11 +66,30 @@ async function loadStatus(): Promise<void> {
     }
     if (!status.value.bound) {
       initBindForm()
+      studentProfile.value = null
+    } else {
+      void loadProfile()
     }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '教务状态加载失败')
   } finally {
     statusLoading.value = false
+  }
+}
+
+async function loadProfile(): Promise<void> {
+  if (profileLoading.value) return
+  profileLoading.value = true
+  try {
+    studentProfile.value = await jwApi.fetchJwProfile()
+    if (studentProfile.value) {
+      // 学籍信息已同步到站内用户资料（姓名/学院/专业），刷新本地用户信息
+      void userStore.loadMe().catch(() => {})
+    }
+  } catch {
+    // 学籍信息获取失败不影响成绩/课表查询
+  } finally {
+    profileLoading.value = false
   }
 }
 
@@ -96,6 +117,7 @@ async function unbind(): Promise<void> {
   try {
     status.value = await jwApi.unbindJwAccount()
     initBindForm()
+    studentProfile.value = null
     grades.value = []
     timetable.value = []
     exams.value = []
@@ -245,6 +267,34 @@ onMounted(async () => {
         </div>
         <el-button link type="primary" @click="router.push({ name: 'calendar' })">前往日历 ›</el-button>
       </header>
+
+      <!-- 学籍信息（从正方教务学生个人信息同步） -->
+      <section v-if="status?.bound" v-loading="profileLoading" class="student-card">
+        <template v-if="studentProfile">
+          <div class="student-head">
+            <el-avatar :size="56" class="student-avatar">{{ (studentProfile.name || '同').slice(0, 1) }}</el-avatar>
+            <div class="student-head__main">
+              <strong class="student-name">{{ studentProfile.name || '—' }}</strong>
+              <p class="student-sub">
+                {{ [studentProfile.college, studentProfile.major, studentProfile.className].filter(Boolean).join(' · ') || '学籍信息' }}
+              </p>
+            </div>
+            <el-button link type="primary" size="small" @click="loadProfile">刷新学籍信息</el-button>
+          </div>
+          <div class="student-grid">
+            <span><em>学号</em>{{ studentProfile.studentNo || '—' }}</span>
+            <span><em>姓名</em>{{ studentProfile.name || '—' }}</span>
+            <span v-if="studentProfile.grade"><em>年级</em>{{ studentProfile.grade }}</span>
+            <span v-if="studentProfile.college"><em>学院</em>{{ studentProfile.college }}</span>
+            <span v-if="studentProfile.major"><em>专业</em>{{ studentProfile.major }}</span>
+            <span v-if="studentProfile.className"><em>班级</em>{{ studentProfile.className }}</span>
+            <span v-if="studentProfile.gender"><em>性别</em>{{ studentProfile.gender }}</span>
+            <span v-if="studentProfile.nation"><em>民族</em>{{ studentProfile.nation }}</span>
+            <span v-if="studentProfile.politicalStatus"><em>政治面貌</em>{{ studentProfile.politicalStatus }}</span>
+          </div>
+          <p class="student-tip">学籍信息来自正方教务，姓名、学院、专业已自动同步到个人资料。</p>
+        </template>
+      </section>
 
       <!-- 状态与绑定 -->
       <section v-loading="statusLoading" class="status-card">
@@ -620,5 +670,71 @@ onMounted(async () => {
 
 .tip {
   margin: 0 4px;
+}
+
+.student-card {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--campus-border);
+  border-radius: var(--campus-radius);
+  background: var(--campus-surface);
+}
+
+.student-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.student-avatar {
+  flex-shrink: 0;
+  background: var(--campus-primary);
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.student-head__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.student-name {
+  display: block;
+  font-size: 20.4px;
+  line-height: 1.3;
+}
+
+.student-sub {
+  margin: 4px 0 0;
+  color: var(--campus-text-secondary);
+  font-size: 14.4px;
+}
+
+.student-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--campus-border);
+  font-size: 15.6px;
+}
+
+.student-grid em {
+  margin-right: 8px;
+  font-style: normal;
+  color: var(--campus-text-secondary);
+}
+
+.student-tip {
+  margin: 12px 0 0;
+  color: var(--campus-text-secondary);
+  font-size: 13.2px;
+}
+
+@media (max-width: 720px) {
+  .student-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

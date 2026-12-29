@@ -36,6 +36,7 @@ public class Material {
     private Integer ratingCount;
     private Integer commentCount;
     private Integer viewCount;
+    private Integer likeCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     @TableLogic

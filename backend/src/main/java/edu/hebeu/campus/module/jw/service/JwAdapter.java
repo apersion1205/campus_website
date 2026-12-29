@@ -3,6 +3,7 @@ package edu.hebeu.campus.module.jw.service;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
 
 import java.util.List;
 
@@ -33,6 +34,11 @@ public interface JwAdapter {
 
     /** 拉取用户本人的成绩（当前学期） */
     List<JwGrade> fetchGrades(Long userId);
+
+    /** 拉取用户本人的教务学籍信息（姓名、学院、专业、班级等）；暂不支持时返回 null */
+    default JwStudentProfile fetchProfile(Long userId) {
+        return null;
+    }
 
     default List<JwExam> fetchExams(Long userId, Integer xnm, Integer xqm) {
         return fetchExams(userId);

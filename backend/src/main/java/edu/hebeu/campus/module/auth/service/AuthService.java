@@ -108,6 +108,8 @@ public class AuthService {
                 user.getAvatarUrl(),
                 user.getQq(),
                 user.getSignature(),
+                user.getShowCollegeMajor() == null || user.getShowCollegeMajor() != 0,
+                user.getShowActivity() == null || user.getShowActivity() != 0,
                 loginUser.roles(),
                 loginUser.permissions());
     }

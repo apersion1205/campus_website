@@ -3,6 +3,7 @@ package edu.hebeu.campus.module.auth.service;
 import edu.hebeu.campus.common.api.ErrorCode;
 import edu.hebeu.campus.common.exception.BusinessException;
 import edu.hebeu.campus.module.auth.dto.LoginCodeResponse;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
 import edu.hebeu.campus.module.jw.service.JwAdapter;
 import edu.hebeu.campus.module.system.entity.SysUser;
 import edu.hebeu.campus.module.system.service.UserAccountService;
@@ -55,6 +56,15 @@ public class JwLoginService {
         } catch (RuntimeException ex) {
             log.warn("正方教务登录失败，账号={}: {}", account, ex.getMessage());
             throw ex;
+        }
+        // 登录成功后顺带抓取教务学籍信息，自动补全姓名、学院、专业（失败不影响登录）
+        try {
+            JwStudentProfile profile = jwAdapter.fetchProfile(user.getId());
+            if (profile != null) {
+                accountService.syncStudentProfile(user.getId(), profile.name(), profile.college(), profile.major());
+            }
+        } catch (RuntimeException ex) {
+            log.warn("同步教务学籍信息失败 userId={}: {}", user.getId(), ex.getMessage());
         }
         String code = loginCodeStore.create(user.getId());
         return new LoginCodeResponse(code);

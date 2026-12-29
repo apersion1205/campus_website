@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 import * as msgApi from '@/api/messages'
@@ -9,6 +9,7 @@ import { useNotifyStore } from '@/stores/notify'
 import { formatDateTime, relativeTime } from '@/utils/format'
 
 const route = useRoute()
+const router = useRouter()
 const notifyStore = useNotifyStore()
 
 // ---------- 会话列表 ----------
@@ -265,7 +266,20 @@ let unsubscribeAnnouncement: (() => void) | null = null
 onMounted(async () => {
   await loadConversations()
   await notifyStore.refreshUnread()
-  if (route.query.tab === 'announcements') {
+  const peerId = Number(route.query.peerId)
+  if (Number.isFinite(peerId) && peerId > 0) {
+    const existing = conversations.value.find((c) => c.peerId === peerId)
+    if (existing) {
+      await selectConversation(existing)
+    } else {
+      const peerNickname = typeof route.query.peerNickname === 'string' && route.query.peerNickname
+        ? route.query.peerNickname : '同学'
+      composeDialog.options = [{ id: peerId, nickname: peerNickname, studentNoMasked: '' }]
+      composeDialog.receiverId = peerId
+      composeDialog.content = ''
+      composeDialog.visible = true
+    }
+  } else if (route.query.tab === 'announcements') {
     await selectAnnouncements()
   } else if (route.query.conversation) {
     const id = Number(route.query.conversation)
@@ -342,7 +356,12 @@ onBeforeUnmount(() => {
           <template v-if="activeKind === 'chat' && activeConv">
             <div class="chat-head">
               <button class="back-btn" type="button" aria-label="返回列表" @click="mobileDetail = false">‹</button>
-              <strong class="chat-head__name">{{ activeConv.peerNickname }}</strong>
+              <button
+                type="button"
+                class="chat-head__name chat-head__name--link"
+                title="查看个人主页"
+                @click="router.push({ name: 'user-profile', params: { id: activeConv.peerId } })"
+              >{{ activeConv.peerNickname }}</button>
               <el-button link type="danger" size="small" @click="deleteConversation(activeConv)">删除会话</el-button>
             </div>
             <div ref="messageListRef" v-loading="messagesLoading" class="chat-body">
@@ -408,6 +427,7 @@ onBeforeUnmount(() => {
                 <div class="ann-item__main">
                   <h3>
                     {{ a.title }}
+                    <el-tag v-if="a.important" size="small" type="warning" effect="dark">重要</el-tag>
                     <el-tag v-if="!a.read" size="small" type="danger" effect="dark">未读</el-tag>
                   </h3>
                   <p>{{ a.senderNickname || '管理员' }} · {{ formatDateTime(a.createdAt) }}</p>
@@ -649,6 +669,20 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-head__name--link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-head__name--link:hover {
+  color: var(--campus-primary);
 }
 
 .back-btn {

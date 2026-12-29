@@ -15,6 +15,19 @@ export interface JwStatus {
   currentTerm: JwTerm
 }
 
+/** 教务学籍信息（来自正方学生个人信息页面，姓名/学院/专业会自动同步到站内资料） */
+export interface JwStudentProfile {
+  studentNo?: string
+  name?: string
+  college?: string
+  major?: string
+  className?: string
+  grade?: string
+  gender?: string
+  nation?: string
+  politicalStatus?: string
+}
+
 export interface JwGrade {
   jwId: string
   courseName: string
@@ -62,6 +75,10 @@ export interface JwTermParams {
 
 export function fetchJwStatus(): Promise<JwStatus> {
   return get<JwStatus>('/jw/status')
+}
+
+export function fetchJwProfile(): Promise<JwStudentProfile | null> {
+  return get<JwStudentProfile | null>('/jw/profile')
 }
 
 export function bindJwAccount(username: string, password: string): Promise<JwStatus> {

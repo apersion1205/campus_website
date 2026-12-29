@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import DOMPurify from 'dompurify'
 import MarkdownIt from 'markdown-it'
 
 import * as lib from '@/api/library'
-import type { MaterialDetail } from '@/api/library'
+import type { CommentView, MaterialDetail } from '@/api/library'
 import { useUserStore } from '@/stores/user'
 import { goBack } from '@/utils/navigation'
 
@@ -20,8 +20,44 @@ const loading = ref(false)
 const myScore = ref(0)
 const commentText = ref('')
 const submitting = ref(false)
+const replyTarget = ref<{ id: number; nickname: string } | null>(null)
+const ratingPending = ref(false)
+const materialLikePending = ref(false)
+const commentLikePending = ref<number | null>(null)
+const commentSort = ref<'latest' | 'hot'>('latest')
 
 const rendered = computed(() => DOMPurify.sanitize(md.render(detail.value?.contentMd || '')))
+
+// 把评论整理为「顶级评论 + 回复列表」两层结构；父评论不存在时退化为顶级评论展示
+const commentThreads = computed(() => {
+  const list = detail.value?.comments ?? []
+  const ids = new Set(list.map((c) => c.id))
+  const repliesMap = new Map<number, CommentView[]>()
+  const top: CommentView[] = []
+  for (const c of list) {
+    if (c.parentId && ids.has(c.parentId)) {
+      const arr = repliesMap.get(c.parentId) ?? []
+      arr.push(c)
+      repliesMap.set(c.parentId, arr)
+    } else {
+      top.push(c)
+    }
+  }
+  const threads = top.map((comment) => {
+    const replies = (repliesMap.get(comment.id) ?? []).slice().sort(
+      (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+    )
+    const threadLikes = (comment.likeCount ?? 0) + replies.reduce((sum, r) => sum + (r.likeCount ?? 0), 0)
+    return { comment, replies, threadLikes }
+  })
+  if (commentSort.value === 'hot') {
+    threads.sort((a, b) => b.threadLikes - a.threadLikes
+      || new Date(a.comment.createdAt).getTime() - new Date(b.comment.createdAt).getTime())
+  } else {
+    threads.sort((a, b) => new Date(a.comment.createdAt).getTime() - new Date(b.comment.createdAt).getTime())
+  }
+  return threads
+})
 
 const reportDialog = reactive({
   visible: false,
@@ -29,6 +65,8 @@ const reportDialog = reactive({
   title: '',
   content: '',
   contact: '',
+  targetType: 'MATERIAL' as 'MATERIAL' | 'COMMENT',
+  targetId: 0,
 })
 
 async function load() {
@@ -55,16 +93,86 @@ function requireLogin(): boolean {
   return false
 }
 
+function goProfile(userId?: number) {
+  if (!userId || userId <= 0) return
+  router.push({ name: 'user-profile', params: { id: userId } })
+}
+
 async function onRate(score: number) {
-  if (!detail.value) return
+  if (!detail.value || ratingPending.value) return
+  if (!requireLogin()) return
+  ratingPending.value = true
+  const previous = myScore.value
   try {
-    await lib.rateMaterial(detail.value.id, score)
-    ElMessage.success(`已评分 ${score} 星`)
-    await load()
-    myScore.value = score
+    const res = await lib.rateMaterial(detail.value.id, score)
+    detail.value.ratingAvg = res.ratingAvg
+    detail.value.ratingCount = res.ratingCount
+    detail.value.myRating = res.myRating
+    myScore.value = res.myRating
+    ElMessage.success(`已评分 ${res.myRating} 星，可随时点击星星修改`)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '评分失败')
-    myScore.value = detail.value.myRating ?? 0
+    myScore.value = previous
+  } finally {
+    ratingPending.value = false
+  }
+}
+
+async function toggleMaterialLike() {
+  if (!detail.value || materialLikePending.value) return
+  if (!requireLogin()) return
+  materialLikePending.value = true
+  try {
+    const res = await lib.toggleMaterialLike(detail.value.id)
+    detail.value.likeCount = res.likeCount
+    detail.value.liked = res.liked
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '点赞失败')
+  } finally {
+    materialLikePending.value = false
+  }
+}
+
+async function toggleCommentLike(comment: CommentView) {
+  if (commentLikePending.value === comment.id) return
+  if (!requireLogin()) return
+  commentLikePending.value = comment.id
+  try {
+    const res = await lib.toggleCommentLike(comment.id)
+    comment.likeCount = res.likeCount
+    comment.liked = res.liked
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '点赞失败')
+  } finally {
+    commentLikePending.value = null
+  }
+}
+
+function startReply(comment: CommentView) {
+  if (!requireLogin()) return
+  replyTarget.value = { id: comment.id, nickname: comment.nickname }
+}
+
+function cancelReply() {
+  replyTarget.value = null
+}
+
+async function removeComment(comment: CommentView) {
+  try {
+    await ElMessageBox.confirm('确定删除这条评论吗？', '删除评论', {
+      type: 'warning',
+      confirmButtonText: '删除',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    await lib.deleteMaterialComment(comment.id)
+    ElMessage.success('评论已删除')
+    await load()
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '删除失败')
   }
 }
 
@@ -76,13 +184,14 @@ async function submitComment() {
   }
   submitting.value = true
   try {
-    const created = await lib.addComment(detail.value.id, commentText.value.trim())
+    const created = await lib.addComment(detail.value.id, commentText.value.trim(), replyTarget.value?.id)
     if (created?.status === 'PENDING') {
       ElMessage.success('评论已提交，审核通过后展示')
     } else {
-      ElMessage.success('评论发表成功')
+      ElMessage.success(replyTarget.value ? '回复发表成功' : '评论发表成功')
     }
     commentText.value = ''
+    replyTarget.value = null
     await load()
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '评论失败')
@@ -92,9 +201,23 @@ async function submitComment() {
 }
 
 function openReport() {
-  reportDialog.title = `举报资料：${detail.value?.title ?? ''}`.slice(0, 128)
+  if (!detail.value) return
+  reportDialog.title = `举报资料：${detail.value.title ?? ''}`.slice(0, 128)
   reportDialog.content = ''
   reportDialog.contact = ''
+  reportDialog.targetType = 'MATERIAL'
+  reportDialog.targetId = detail.value.id
+  reportDialog.visible = true
+}
+
+function openReportComment(comment: CommentView) {
+  if (!requireLogin()) return
+  const preview = comment.content.length > 30 ? comment.content.slice(0, 30) + '…' : comment.content
+  reportDialog.title = `举报评论：${preview}`.slice(0, 128)
+  reportDialog.content = ''
+  reportDialog.contact = ''
+  reportDialog.targetType = 'COMMENT'
+  reportDialog.targetId = comment.id
   reportDialog.visible = true
 }
 
@@ -110,8 +233,8 @@ async function submitReport() {
       type: 'REPORT',
       title: reportDialog.title,
       content: reportDialog.content.trim(),
-      targetType: 'MATERIAL',
-      targetId: detail.value.id,
+      targetType: reportDialog.targetType,
+      targetId: reportDialog.targetId,
       contact: reportDialog.contact.trim() || undefined,
     })
     ElMessage.success('举报已提交，管理员会尽快处理')
@@ -153,7 +276,16 @@ onMounted(load)
                 <el-tag v-if="detail.license" size="small" effect="plain">{{ detail.license }}</el-tag>
                 <span v-if="detail.courseName">课程：{{ detail.courseName }}</span>
                 <span v-if="detail.origin === 'CRAWLER'">来源 {{ detail.sourceName || '开源项目' }}</span>
-                <span v-else>上传者 {{ detail.uploaderNickname }}</span>
+                <span v-else>
+                  上传者
+                  <button
+                    v-if="detail.uploaderId > 0"
+                    type="button"
+                    class="inline-user"
+                    @click="goProfile(detail.uploaderId)"
+                  >{{ detail.uploaderNickname }}</button>
+                  <template v-else>{{ detail.uploaderNickname }}</template>
+                </span>
                 <span>更新于 {{ detail.updatedAt.slice(0, 10) }}</span>
                 <span>浏览 {{ detail.viewCount }}</span>
                 <a
@@ -185,33 +317,138 @@ onMounted(load)
           <div>
             <strong>资料评分</strong>
             <span class="rating__summary">{{ Number(detail.ratingAvg).toFixed(2) }} 分 · {{ detail.ratingCount }} 人评分</span>
+            <p class="rating__tip">我的评分可随时点击星星修改</p>
           </div>
           <div class="rating__action">
+            <el-button
+              round
+              :type="detail.liked ? 'primary' : 'default'"
+              :plain="!detail.liked"
+              :loading="materialLikePending"
+              @click="toggleMaterialLike"
+            >
+              👍 {{ detail.liked ? '已点赞' : '点赞' }} {{ detail.likeCount ?? 0 }}
+            </el-button>
             <template v-if="userStore.isLoggedIn">
               <span>我的评分：</span>
-              <el-rate v-model="myScore" @change="onRate" />
+              <el-rate v-model="myScore" :disabled="ratingPending" @change="onRate" />
             </template>
             <span v-else class="rating__hint">
-              <el-button link type="primary" @click="requireLogin()">登录</el-button>后可评分
+              <el-button link type="primary" @click="requireLogin()">登录</el-button>后可评分与点赞
             </span>
           </div>
         </section>
 
         <section class="card comments">
-          <h2>评论（{{ detail.comments.length }}）</h2>
-          <p v-if="detail.comments.length === 0" class="empty-tip">暂无评论，来发表第一条吧。</p>
+          <div class="comments__head">
+            <h2>评论（{{ detail.comments.length }}）</h2>
+            <el-radio-group v-if="detail.comments.length > 1" v-model="commentSort" size="small">
+              <el-radio-button value="latest">最新</el-radio-button>
+              <el-radio-button value="hot">最热</el-radio-button>
+            </el-radio-group>
+          </div>
+          <p v-if="commentThreads.length === 0" class="empty-tip">暂无评论，来发表第一条吧。</p>
           <ul v-else class="comment-list">
-            <li v-for="comment in detail.comments" :key="comment.id" class="comment-item">
-              <div class="comment-item__head">
-                <strong>{{ comment.nickname }}</strong>
-                <span>{{ comment.createdAt }}</span>
+            <li v-for="thread in commentThreads" :key="thread.comment.id" class="comment-item">
+              <el-avatar
+                :size="36"
+                :src="thread.comment.avatarUrl || undefined"
+                class="comment-item__avatar"
+                @click="goProfile(thread.comment.userId)"
+              >
+                {{ (thread.comment.nickname || '同').slice(0, 1) }}
+              </el-avatar>
+              <div class="comment-item__body">
+                <div class="comment-item__head">
+                  <button type="button" class="comment-item__name" @click="goProfile(thread.comment.userId)">
+                    {{ thread.comment.nickname }}
+                  </button>
+                  <span class="comment-item__time">{{ thread.comment.createdAt }}</span>
+                </div>
+                <p class="comment-item__content">{{ thread.comment.content }}</p>
+                <div class="comment-item__actions">
+                  <el-button
+                    link
+                    size="small"
+                    :type="thread.comment.liked ? 'primary' : 'default'"
+                    :loading="commentLikePending === thread.comment.id"
+                    @click="toggleCommentLike(thread.comment)"
+                  >
+                    👍 {{ thread.comment.likeCount ?? 0 }}
+                  </el-button>
+                  <el-button link size="small" @click="startReply(thread.comment)">回复</el-button>
+                  <el-button link size="small" type="danger" @click="openReportComment(thread.comment)">举报</el-button>
+                  <el-button v-if="thread.comment.mine" link size="small" type="danger" @click="removeComment(thread.comment)">
+                    删除
+                  </el-button>
+                </div>
+
+                <ul v-if="thread.replies.length > 0" class="reply-list">
+                  <li v-for="reply in thread.replies" :key="reply.id" class="reply-item">
+                    <el-avatar
+                      :size="28"
+                      :src="reply.avatarUrl || undefined"
+                      class="comment-item__avatar"
+                      @click="goProfile(reply.userId)"
+                    >
+                      {{ (reply.nickname || '同').slice(0, 1) }}
+                    </el-avatar>
+                    <div class="comment-item__body">
+                      <div class="comment-item__head">
+                        <span class="comment-item__who">
+                          <button type="button" class="comment-item__name" @click="goProfile(reply.userId)">
+                            {{ reply.nickname }}
+                          </button>
+                          <template v-if="reply.replyToNickname">
+                            <span class="reply-to">回复</span>
+                            <button
+                              type="button"
+                              class="comment-item__name"
+                              @click="goProfile(reply.replyToUserId)"
+                            >@{{ reply.replyToNickname }}</button>
+                          </template>
+                        </span>
+                        <span class="comment-item__time">{{ reply.createdAt }}</span>
+                      </div>
+                      <p class="comment-item__content">{{ reply.content }}</p>
+                      <div class="comment-item__actions">
+                        <el-button
+                          link
+                          size="small"
+                          :type="reply.liked ? 'primary' : 'default'"
+                          :loading="commentLikePending === reply.id"
+                          @click="toggleCommentLike(reply)"
+                        >
+                          👍 {{ reply.likeCount ?? 0 }}
+                        </el-button>
+                        <el-button link size="small" @click="startReply(reply)">回复</el-button>
+                        <el-button link size="small" type="danger" @click="openReportComment(reply)">举报</el-button>
+                        <el-button v-if="reply.mine" link size="small" type="danger" @click="removeComment(reply)">
+                          删除
+                        </el-button>
+                      </div>
+                    </div>
+                  </li>
+                </ul>
               </div>
-              <p>{{ comment.content }}</p>
             </li>
           </ul>
           <div v-if="userStore.isLoggedIn" class="comment-form">
-            <el-input v-model="commentText" type="textarea" :rows="3" maxlength="1000" show-word-limit placeholder="写下你的评论（命中敏感词的内容需审核后展示）" />
-            <el-button type="primary" :loading="submitting" @click="submitComment">发表评论</el-button>
+            <div v-if="replyTarget" class="reply-tip">
+              正在回复 <strong>@{{ replyTarget.nickname }}</strong>
+              <el-button link type="primary" size="small" @click="cancelReply">取消回复</el-button>
+            </div>
+            <el-input
+              v-model="commentText"
+              type="textarea"
+              :rows="3"
+              maxlength="1000"
+              show-word-limit
+              :placeholder="replyTarget ? `回复 @${replyTarget.nickname}：` : '写下你的评论（命中敏感词的内容需审核后展示）'"
+            />
+            <el-button type="primary" :loading="submitting" @click="submitComment">
+              {{ replyTarget ? '发表回复' : '发表评论' }}
+            </el-button>
           </div>
           <p v-else class="empty-tip">
             <el-button link type="primary" @click="requireLogin()">登录</el-button>后参与评论与评分
@@ -221,7 +458,7 @@ onMounted(load)
       <el-skeleton v-else :rows="8" animated />
     </div>
 
-    <el-dialog v-model="reportDialog.visible" title="举报资料" width="min(480px, 92vw)">
+    <el-dialog v-model="reportDialog.visible" :title="reportDialog.targetType === 'COMMENT' ? '举报评论' : '举报资料'" width="min(480px, 92vw)">
       <el-form label-position="top">
         <el-form-item label="举报原因" required>
           <el-input v-model="reportDialog.content" type="textarea" :rows="4" maxlength="5000" placeholder="请描述违规内容或原因" />
@@ -280,6 +517,21 @@ onMounted(load)
   margin: 0;
   color: var(--campus-text-secondary);
   font-size: 14.4px;
+}
+
+.inline-user,
+.comment-item__name {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--campus-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.inline-user:hover,
+.comment-item__name:hover {
+  text-decoration: underline;
 }
 
 .markdown-body {
@@ -344,6 +596,18 @@ onMounted(load)
   font-size: 19.2px;
 }
 
+.comments__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.comments__head h2 {
+  margin: 0;
+}
+
 .attachments ul {
   list-style: none;
   margin: 0;
@@ -391,10 +655,17 @@ onMounted(load)
   font-size: 15.6px;
 }
 
+.rating__tip {
+  margin: 4px 0 0;
+  color: var(--campus-text-secondary);
+  font-size: 13.2px;
+}
+
 .rating__action {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   font-size: 15.6px;
 }
 
@@ -408,32 +679,92 @@ onMounted(load)
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .comment-item {
-  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
   border-radius: 8px;
   background: var(--campus-bg);
+}
+
+.comment-item__avatar {
+  flex-shrink: 0;
+  background: var(--campus-primary);
+  color: #ffffff;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.comment-item__body {
+  flex: 1;
+  min-width: 0;
 }
 
 .comment-item__head {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
   font-size: 14.4px;
   color: var(--campus-text-secondary);
   margin-bottom: 4px;
 }
 
-.comment-item__head strong {
-  color: var(--campus-text);
-  font-size: 15.6px;
+.comment-item__who {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
-.comment-item p {
+.comment-item__name {
+  color: var(--campus-text);
+  font-size: 15.6px;
+  font-weight: 600;
+}
+
+.comment-item__time {
+  flex-shrink: 0;
+}
+
+.reply-to {
+  color: var(--campus-text-secondary);
+  font-size: 13.2px;
+}
+
+.comment-item__content {
   margin: 0;
   font-size: 16.8px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.reply-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0 0;
+  border-top: 1px dashed var(--campus-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.reply-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .comment-form {
@@ -445,6 +776,17 @@ onMounted(load)
 
 .comment-form .el-textarea {
   width: 100%;
+}
+
+.reply-tip {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--campus-primary-soft);
+  font-size: 14.4px;
 }
 
 .empty-tip {

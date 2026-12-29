@@ -61,6 +61,29 @@ public class UserAccountService {
     }
 
     /**
+     * 从正方教务学籍信息同步姓名、学院、专业到站内用户资料（仅覆盖非空字段）。
+     */
+    public void syncStudentProfile(Long userId, String realName, String college, String major) {
+        boolean hasRealName = realName != null && !realName.isBlank();
+        boolean hasCollege = college != null && !college.isBlank();
+        boolean hasMajor = major != null && !major.isBlank();
+        if (!hasRealName && !hasCollege && !hasMajor) {
+            return;
+        }
+        var update = Wrappers.<SysUser>lambdaUpdate().eq(SysUser::getId, userId);
+        if (hasRealName) {
+            update.set(SysUser::getRealName, realName.trim());
+        }
+        if (hasCollege) {
+            update.set(SysUser::getCollege, college.trim());
+        }
+        if (hasMajor) {
+            update.set(SysUser::getMajor, major.trim());
+        }
+        userMapper.update(null, update);
+    }
+
+    /**
      * 统一身份认证通过后调用：按学号查找用户，不存在则自动创建并授予 USER 角色；
      * 学号与配置的引导管理员学号一致时额外授予 ADMIN 角色；同时刷新最近登录时间。
      */

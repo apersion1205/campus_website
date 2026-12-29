@@ -42,7 +42,15 @@ export function fetchAdminAnnouncements(page = 1, size = 10): Promise<PageResult
   return get<PageResult<AnnouncementItem>>('/admin/announcements', { params: { page, size } })
 }
 
-export function publishAnnouncement(payload: { title: string; content: string }): Promise<AnnouncementItem> {
+export interface AnnouncementPayload {
+  title: string
+  content: string
+  targetCollege?: string
+  targetMajor?: string
+  important?: boolean
+}
+
+export function publishAnnouncement(payload: AnnouncementPayload): Promise<AnnouncementItem> {
   return post<AnnouncementItem>('/admin/announcements', payload)
 }
 

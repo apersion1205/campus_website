@@ -20,6 +20,7 @@ public class MaterialComment {
     /** PENDING / APPROVED / REJECTED / HIDDEN */
     private String status;
     private Integer sensitiveHit;
+    private Integer likeCount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     @TableLogic

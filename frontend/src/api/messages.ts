@@ -52,6 +52,9 @@ export interface AnnouncementItem {
   readCount?: number
   totalUsers?: number
   createdAt: string
+  targetCollege?: string
+  targetMajor?: string
+  important?: boolean
 }
 
 /** WebSocket /user/queue/notify 推送的私信负载 */
@@ -128,4 +131,9 @@ export function fetchAnnouncementDetail(id: number): Promise<AnnouncementItem> {
 
 export function markAnnouncementRead(id: number): Promise<void> {
   return post<void>(`/announcements/${id}/read`)
+}
+
+/** 当前用户未读的重要公告（登录后强制弹窗提醒） */
+export function fetchImportantUnreadAnnouncements(): Promise<AnnouncementItem[]> {
+  return get<AnnouncementItem[]>('/announcements/important-unread')
 }

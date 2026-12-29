@@ -42,12 +42,17 @@ export const useNotifyStore = defineStore('notify', () => {
 
   function handleMessage(frame: IMessage): void {
     try {
-      const payload = JSON.parse(frame.body) as NotifyMessage
-      setUnread(payload.unreadCount, payload.announcementUnread)
-      messageListeners.forEach((listener) => listener(payload))
+      const payload = JSON.parse(frame.body) as NotifyMessage | NotifyAnnouncement
+      if (payload?.type === 'ANNOUNCEMENT') {
+        handleAnnouncementPayload(payload as NotifyAnnouncement)
+        return
+      }
+      const msg = payload as NotifyMessage
+      setUnread(msg.unreadCount, msg.announcementUnread)
+      messageListeners.forEach((listener) => listener(msg))
       ElNotification({
-        title: `新消息 · ${payload.senderNickname}`,
-        message: payload.preview,
+        title: `新消息 · ${msg.senderNickname}`,
+        message: msg.preview,
         position: 'bottom-right',
         duration: 4000,
       })
@@ -58,19 +63,22 @@ export const useNotifyStore = defineStore('notify', () => {
 
   function handleAnnouncement(frame: IMessage): void {
     try {
-      const payload = JSON.parse(frame.body) as NotifyAnnouncement
-      announcementUnread.value += 1
-      announcementListeners.forEach((listener) => listener(payload))
-      ElNotification({
-        title: '新公告',
-        message: payload.title,
-        type: 'info',
-        position: 'bottom-right',
-        duration: 5000,
-      })
+      handleAnnouncementPayload(JSON.parse(frame.body) as NotifyAnnouncement)
     } catch {
       // 忽略无法解析的帧
     }
+  }
+
+  function handleAnnouncementPayload(payload: NotifyAnnouncement): void {
+    announcementUnread.value += 1
+    announcementListeners.forEach((listener) => listener(payload))
+    ElNotification({
+      title: '新公告',
+      message: payload.title,
+      type: 'info',
+      position: 'bottom-right',
+      duration: 5000,
+    })
   }
 
   function connect(): void {

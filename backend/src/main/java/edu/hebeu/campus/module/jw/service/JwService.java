@@ -10,6 +10,7 @@ import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwTerm;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
 import edu.hebeu.campus.module.jw.entity.JwSession;
 import edu.hebeu.campus.module.jw.mapper.JwSessionMapper;
 import edu.hebeu.campus.module.system.entity.SysUser;
@@ -189,6 +190,33 @@ public class JwService {
     public List<JwExam> exams(Long userId, Integer xnm, Integer xqm) {
         checkTerm(xnm, xqm);
         return xnm == null ? adapter.fetchExams(userId) : adapter.fetchExams(userId, xnm, xqm);
+    }
+
+    /**
+     * 查询教务学籍信息（姓名、学号、学院、专业、班级等），并把姓名/学院/专业同步到站内用户资料。
+     */
+    public JwStudentProfile profile(Long userId) {
+        JwStudentProfile profile = adapter.fetchProfile(userId);
+        if (profile == null) {
+            return null;
+        }
+        boolean hasRealName = profile.name() != null && !profile.name().isBlank();
+        boolean hasCollege = profile.college() != null && !profile.college().isBlank();
+        boolean hasMajor = profile.major() != null && !profile.major().isBlank();
+        if (userMapper.selectById(userId) != null && (hasRealName || hasCollege || hasMajor)) {
+            var update = Wrappers.<SysUser>lambdaUpdate().eq(SysUser::getId, userId);
+            if (hasRealName) {
+                update.set(SysUser::getRealName, profile.name().trim());
+            }
+            if (hasCollege) {
+                update.set(SysUser::getCollege, profile.college().trim());
+            }
+            if (hasMajor) {
+                update.set(SysUser::getMajor, profile.major().trim());
+            }
+            userMapper.update(null, update);
+        }
+        return profile;
     }
 
     public int importExams(Long userId) {

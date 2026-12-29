@@ -65,7 +65,11 @@ public class ProfileService {
                 .eq(SysUser::getId, userId)
                 .set(SysUser::getNickname, nickname)
                 .set(SysUser::getQq, qq)
-                .set(SysUser::getSignature, signature));
+                .set(SysUser::getSignature, signature)
+                .set(request.showCollegeMajor() != null, SysUser::getShowCollegeMajor,
+                        Boolean.FALSE.equals(request.showCollegeMajor()) ? 0 : 1)
+                .set(request.showActivity() != null, SysUser::getShowActivity,
+                        Boolean.FALSE.equals(request.showActivity()) ? 0 : 1));
         return authService.me(userId);
     }
 

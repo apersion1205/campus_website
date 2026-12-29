@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -406,6 +410,73 @@ public final class ZfV9Parser {
             }
         }
         return sb.length() == 0 ? null : sb.toString();
+    }
+
+    // ---------- 学籍信息 ----------
+
+    private static final Pattern MAJOR_CODE_SUFFIX = Pattern.compile("\\s*[（(][^()（）]*[)）]\\s*$");
+
+    /**
+     * 解析正方「学生个人信息」页面（/xsxxxggl/xsgrxxwh_cxXsgrxx.html?gnmkdm=N100808）：
+     * 提取姓名、学号、学院、专业（去除末尾专业代码）、班级、年级、性别、民族、政治面貌。
+     */
+    public static JwStudentProfile parseStudentProfile(String html) {
+        if (html == null || html.isBlank()) {
+            return new JwStudentProfile(null, null, null, null, null, null, null, null, null);
+        }
+        Document doc = Jsoup.parse(html);
+        String studentNo = firstNonBlank(byId(doc, "col_xh_id"), fieldByLabel(doc, "学号"), fieldByLabel(doc, "学号/工号"));
+        String name = firstNonBlank(fieldByLabel(doc, "姓名"), byId(doc, "col_xm"));
+        String college = firstNonBlank(byId(doc, "col_jg_id"), fieldByLabel(doc, "学院名称"), fieldByLabel(doc, "学院"));
+        String majorRaw = firstNonBlank(byId(doc, "col_zyh_id"), fieldByLabel(doc, "专业名称"), fieldByLabel(doc, "专业"));
+        String major = majorRaw == null ? null : MAJOR_CODE_SUFFIX.matcher(majorRaw).replaceFirst("").trim();
+        String className = firstNonBlank(byId(doc, "col_bh_id"), fieldByLabel(doc, "班级名称"), fieldByLabel(doc, "班级"));
+        String grade = firstNonBlank(byId(doc, "col_njdm_id"), fieldByLabel(doc, "年级"));
+        String gender = firstNonBlank(byId(doc, "col_xbm"), fieldByLabel(doc, "性别"));
+        String nation = firstNonBlank(byId(doc, "col_mzm"), fieldByLabel(doc, "民族"));
+        String political = firstNonBlank(byId(doc, "col_zzmmm"), fieldByLabel(doc, "政治面貌"));
+        return new JwStudentProfile(studentNo, name, college, major, className, grade, gender, nation, political);
+    }
+
+    private static String fieldByLabel(Document doc, String labelText) {
+        for (Element group : doc.select("div.form-group")) {
+            Element label = group.selectFirst("label");
+            if (label == null) {
+                continue;
+            }
+            String text = label.text().replaceAll("[：:\\s]", "");
+            if (labelText.equals(text)) {
+                Element value = group.selectFirst("p.form-control-static");
+                if (value != null) {
+                    String v = value.text().trim();
+                    if (!v.isEmpty()) {
+                        return v;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String byId(Document doc, String id) {
+        Element p = doc.selectFirst("#" + id + " p.form-control-static");
+        if (p == null) {
+            p = doc.selectFirst("#" + id);
+        }
+        if (p == null) {
+            return null;
+        }
+        String value = p.text().trim();
+        return value.isEmpty() ? null : value;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value.trim();
+            }
+        }
+        return null;
     }
 
     private static String nullToEmpty(String s) {

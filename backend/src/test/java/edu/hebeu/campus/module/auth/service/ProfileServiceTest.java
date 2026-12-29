@@ -47,7 +47,7 @@ class ProfileServiceTest {
         user.setNickname("同学0207");
         when(userMapper.selectById(7L)).thenReturn(user);
         me = new UserMeResponse(7L, "230210207", "新昵称", null, null, null, null, "123456789", "签名",
-                List.of("USER"), List.of());
+                true, true, List.of("USER"), List.of());
         when(authService.me(7L)).thenReturn(me);
     }
 

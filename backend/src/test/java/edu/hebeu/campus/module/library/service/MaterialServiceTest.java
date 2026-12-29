@@ -13,7 +13,9 @@ import edu.hebeu.campus.module.library.entity.MaterialAttachment;
 import edu.hebeu.campus.module.library.entity.MaterialRating;
 import edu.hebeu.campus.module.library.mapper.FileObjectMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialAttachmentMapper;
+import edu.hebeu.campus.module.library.mapper.MaterialCommentLikeMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialCommentMapper;
+import edu.hebeu.campus.module.library.mapper.MaterialLikeMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialRatingMapper;
 import edu.hebeu.campus.module.library.storage.FileStorageService;
@@ -60,8 +62,11 @@ class MaterialServiceTest {
     private final CourseService courseService = mock(CourseService.class);
     private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final ViewCountService viewCountService = mock(ViewCountService.class);
+    private final MaterialLikeMapper materialLikeMapper = mock(MaterialLikeMapper.class);
+    private final MaterialCommentLikeMapper commentLikeMapper = mock(MaterialCommentLikeMapper.class);
     private final MaterialService service = new MaterialService(materialMapper, attachmentMapper, ratingMapper,
-            commentMapper, fileObjectMapper, userMapper, courseService, fileStorageService, viewCountService);
+            commentMapper, fileObjectMapper, userMapper, courseService, fileStorageService, viewCountService,
+            materialLikeMapper, commentLikeMapper);
 
     @BeforeEach
     void setUp() {

@@ -49,11 +49,13 @@ public final class LibraryDtos {
                                   BigDecimal ratingAvg, Integer ratingCount, Integer commentCount,
                                   Integer attachmentCount, Integer viewCount,
                                   String origin, String sourceUrl, String sourceName, String license,
-                                  LocalDateTime createdAt, LocalDateTime updatedAt) {
+                                  LocalDateTime createdAt, LocalDateTime updatedAt, Integer likeCount) {
     }
 
-    public record CommentView(Long id, Long userId, String nickname, Long parentId, String content,
-                              String status, Integer sensitiveHit, LocalDateTime createdAt) {
+    public record CommentView(Long id, Long userId, String nickname, String avatarUrl, Long parentId,
+                              Long replyToUserId, String replyToNickname, String content,
+                              String status, Integer sensitiveHit, Integer likeCount, Boolean liked, Boolean mine,
+                              LocalDateTime createdAt) {
     }
 
     public record MaterialDetail(Long id, String title, String contentMd, String category, Long courseId,
@@ -61,7 +63,13 @@ public final class LibraryDtos {
                                  BigDecimal ratingAvg, Integer ratingCount, Integer commentCount, Integer viewCount,
                                  Integer myRating, List<AttachmentView> attachments, List<CommentView> comments,
                                  String origin, String sourceUrl, String sourceName, String license,
-                                 LocalDateTime createdAt, LocalDateTime updatedAt) {
+                                 LocalDateTime createdAt, LocalDateTime updatedAt, Integer likeCount, Boolean liked) {
+    }
+
+    public record RatingResult(Integer myRating, BigDecimal ratingAvg, Integer ratingCount) {
+    }
+
+    public record LikeResult(boolean liked, long likeCount) {
     }
 
     public record RatingRequest(

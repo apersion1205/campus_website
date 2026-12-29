@@ -263,4 +263,36 @@ class ZfV9ParserTest {
         assertEquals("2026-2027 学年", ZfV9Parser.termName(2026, null));
         assertEquals("", ZfV9Parser.termName(null, 3));
     }
+
+    @Test
+    void parsesStudentProfileFromInfoPage() {
+        String html = """
+                <html><body>
+                <div class="form-group"><label class="control-label">学号：</label><div><p class="form-control-static">230210207</p></div></div>
+                <div class="form-group"><label class="control-label">姓名：</label><div><p class="form-control-static">陈智</p></div></div>
+                <div class="form-group"><label class="control-label">年级：</label><div id="col_njdm_id"><p class="form-control-static"> 2023 </p></div></div>
+                <div class="form-group"><label class="control-label">学院名称：</label><div id="col_jg_id"><p class="form-control-static"> 信息与电气工程学院 </p></div></div>
+                <div class="form-group"><label class="control-label">专业名称：</label><div id="col_zyh_id"><p class="form-control-static"> 计算机科学与技术(021) </p></div></div>
+                <div class="form-group"><label class="control-label">班级名称：</label><div id="col_bh_id"><p class="form-control-static"> 计算机2302 </p></div></div>
+                <div class="form-group"><label class="control-label">性别：</label><div id="col_xbm"><p class="form-control-static"> 男 </p></div></div>
+                <div class="form-group"><label class="control-label">民族：</label><div id="col_mzm"><p class="form-control-static"> 汉族 </p></div></div>
+                <div class="form-group"><label class="control-label">政治面貌：</label><div id="col_zzmmm"><p class="form-control-static"> 群众 </p></div></div>
+                </body></html>
+                """;
+
+        var profile = ZfV9Parser.parseStudentProfile(html);
+
+        assertEquals("230210207", profile.studentNo());
+        assertEquals("陈智", profile.name());
+        assertEquals("信息与电气工程学院", profile.college());
+        assertEquals("计算机科学与技术", profile.major());
+        assertEquals("计算机2302", profile.className());
+        assertEquals("2023", profile.grade());
+        assertEquals("男", profile.gender());
+        assertEquals("汉族", profile.nation());
+        assertEquals("群众", profile.politicalStatus());
+
+        var empty = ZfV9Parser.parseStudentProfile("");
+        assertNull(empty.name());
+    }
 }

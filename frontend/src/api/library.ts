@@ -53,16 +53,23 @@ export interface MaterialSummary {
   license?: string
   createdAt: string
   updatedAt: string
+  likeCount?: number
 }
 
 export interface CommentView {
   id: number
   userId: number
   nickname: string
+  avatarUrl?: string
   parentId?: number
+  replyToUserId?: number
+  replyToNickname?: string
   content: string
   status: string
   sensitiveHit: number
+  likeCount?: number
+  liked?: boolean
+  mine?: boolean
   createdAt: string
 }
 
@@ -89,6 +96,19 @@ export interface MaterialDetail {
   license?: string
   createdAt: string
   updatedAt: string
+  likeCount?: number
+  liked?: boolean
+}
+
+export interface RatingResult {
+  myRating: number
+  ratingAvg: number
+  ratingCount: number
+}
+
+export interface LikeResult {
+  liked: boolean
+  likeCount: number
 }
 
 export interface CourseDetail {
@@ -181,12 +201,24 @@ export function deleteMyMaterial(id: number): Promise<void> {
   return del<void>(`/materials/${id}`)
 }
 
-export function rateMaterial(id: number, score: number): Promise<void> {
-  return post<void>(`/materials/${id}/rating`, { score })
+export function rateMaterial(id: number, score: number): Promise<RatingResult> {
+  return post<RatingResult>(`/materials/${id}/rating`, { score })
+}
+
+export function toggleMaterialLike(id: number): Promise<LikeResult> {
+  return post<LikeResult>(`/materials/${id}/like`)
 }
 
 export function addComment(id: number, content: string, parentId?: number): Promise<CommentView> {
   return post<CommentView>(`/materials/${id}/comments`, { content, parentId })
+}
+
+export function toggleCommentLike(commentId: number): Promise<LikeResult> {
+  return post<LikeResult>(`/materials/comments/${commentId}/like`)
+}
+
+export function deleteMaterialComment(commentId: number): Promise<void> {
+  return del<void>(`/materials/comments/${commentId}`)
 }
 
 export function fetchMyFeedback(): Promise<FeedbackView[]> {

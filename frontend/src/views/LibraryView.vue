@@ -339,6 +339,7 @@ watch(tab, (value) => {
                   <el-tag v-if="item.origin === 'CRAWLER'" size="small" type="success" effect="plain">开源同步</el-tag>
                   <el-tag v-if="item.license" size="small" effect="plain">{{ item.license }}</el-tag>
                   上传者 {{ item.uploaderNickname }} · 更新于 {{ item.updatedAt.slice(0, 10) }} · 浏览 {{ item.viewCount }}
+                  <template v-if="item.likeCount"> · 点赞 {{ item.likeCount }}</template>
                   <template v-if="item.attachmentCount"> · 附件 {{ item.attachmentCount }}</template>
                 </p>
               </div>

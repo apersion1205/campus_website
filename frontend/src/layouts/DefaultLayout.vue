@@ -4,10 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
 import { updateProfile } from '@/api/auth'
+import { fetchImportantUnreadAnnouncements, markAnnouncementRead, type AnnouncementItem } from '@/api/messages'
 import LoginPanel from '@/components/LoginPanel.vue'
-import ProfileDialog from '@/components/ProfileDialog.vue'
 import { useNotifyStore } from '@/stores/notify'
 import { useUserStore } from '@/stores/user'
+import { resolveLoginRedirect } from '@/utils/redirect'
 
 interface NavItem {
   label: string
@@ -16,13 +17,12 @@ interface NavItem {
   badge?: number
 }
 
+// 顶栏仅保留四个主导航；站内信、反馈、管理后台统一收在右上角用户菜单中
 const baseNavItems: NavItem[] = [
   { label: '首页', to: '/' },
   { label: '教务查询', to: '/jw' },
   { label: '课程资料库', to: '/library' },
-  { label: '站内信', to: '/messages' },
   { label: '树洞', to: '/holes' },
-  { label: '反馈', to: '/feedback' },
 ]
 
 const route = useRoute()
@@ -31,13 +31,74 @@ const userStore = useUserStore()
 const notifyStore = useNotifyStore()
 const drawerVisible = ref(false)
 const loginDialogVisible = ref(false)
-const profileDialogVisible = ref(false)
+const loginRedirect = ref('/')
+
+function handleUserCommand(command: string) {
+  switch (command) {
+    case 'profile':
+      void router.push({ name: 'profile' })
+      break
+    case 'messages':
+      void router.push({ name: 'messages' })
+      break
+    case 'feedback':
+      void router.push({ name: 'feedback' })
+      break
+    case 'admin':
+      void router.push({ name: 'admin-dashboard' })
+      break
+    case 'logout':
+      handleLogout()
+      break
+  }
+}
 
 // 首次登录且未绑定 QQ 号时，提示绑定 QQ 号以便下次直接凭 QQ 号登录
 const QQ_BIND_PROMPT_KEY = 'campus_qq_bind_prompted'
 const bindQqVisible = ref(false)
 const bindQqValue = ref('')
 const bindQqSaving = ref(false)
+
+// 重要公告强制弹窗：登录后拉取未读重要公告并逐条确认
+const importantVisible = ref(false)
+const importantQueue = ref<AnnouncementItem[]>([])
+const importantSubmitting = ref(false)
+
+async function checkImportantAnnouncements(): Promise<void> {
+  if (!userStore.isLoggedIn) {
+    importantVisible.value = false
+    importantQueue.value = []
+    return
+  }
+  try {
+    const list = await fetchImportantUnreadAnnouncements()
+    if (list.length > 0 && importantQueue.value.length === 0) {
+      importantQueue.value = list
+      importantVisible.value = true
+    }
+  } catch {
+    // 重要公告加载失败不影响页面
+  }
+}
+
+async function acknowledgeImportant(): Promise<void> {
+  const current = importantQueue.value[0]
+  if (!current) {
+    importantVisible.value = false
+    return
+  }
+  importantSubmitting.value = true
+  try {
+    await markAnnouncementRead(current.id)
+    await notifyStore.refreshUnread()
+    importantQueue.value = importantQueue.value.slice(1)
+    importantVisible.value = importantQueue.value.length > 0
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '操作失败')
+  } finally {
+    importantSubmitting.value = false
+  }
+}
 
 function maybePromptBindQq(): void {
   const user = userStore.user
@@ -81,15 +142,7 @@ function formatBadge(count: number): string {
   return count > 99 ? '99+' : String(count)
 }
 
-// 拥有任意后台权限码的用户显示"管理后台"入口；站内信显示未读角标
-const navItems = computed<NavItem[]>(() => {
-  const items = baseNavItems.map((item) =>
-    item.to === '/messages' && notifyStore.messageUnread > 0
-      ? { ...item, badge: notifyStore.messageUnread }
-      : item,
-  )
-  return userStore.permissions.length > 0 ? [...items, { label: '管理后台', to: '/admin' }] : items
-})
+const navItems = computed<NavItem[]>(() => baseNavItems)
 
 watch(
   () => route.fullPath,
@@ -98,20 +151,46 @@ watch(
   },
 )
 
+function openLoginDialog(redirect?: unknown) {
+  loginRedirect.value = resolveLoginRedirect(redirect)
+  loginDialogVisible.value = true
+}
+
 function goLogin() {
   drawerVisible.value = false
-  // 首页点击登录：当前页弹窗登录，不跳转新页面
+  // 所有页面统一在首页弹窗登录；非首页保留原目标页，登录后返回
   if (route.name === 'home') {
-    loginDialogVisible.value = true
+    openLoginDialog(route.query.redirect)
     return
   }
-  // 其他页面保留原目标页，登录后返回
   router.push({ name: 'login', query: { redirect: route.fullPath } })
 }
 
+// 处理 /login 重定向带来的 query：login=1 自动弹窗，ssoError 提示统一身份认证失败
+function consumeLoginQuery() {
+  const wantsLogin = route.query.login !== undefined
+  const ssoError = route.query.ssoError
+  if (typeof ssoError === 'string' && ssoError) {
+    ElMessage.error(ssoError)
+  }
+  if (wantsLogin && !userStore.isLoggedIn) {
+    openLoginDialog(route.query.redirect)
+  }
+  if (wantsLogin || ssoError !== undefined) {
+    const query = { ...route.query }
+    delete query.login
+    delete query.ssoError
+    delete query.redirect
+    void router.replace({ path: route.path, query, hash: route.hash })
+  }
+}
+
 function onLoginSuccess() {
-  // 首页弹窗登录成功后直接留在首页，导航栏随之展开
   loginDialogVisible.value = false
+  const target = resolveLoginRedirect(loginRedirect.value)
+  if (target !== route.fullPath) {
+    void router.replace(target)
+  }
 }
 
 function handleLogout() {
@@ -128,6 +207,8 @@ watch(
       notifyStore.connect()
     } else {
       notifyStore.disconnect()
+      importantVisible.value = false
+      importantQueue.value = []
     }
   },
 )
@@ -137,26 +218,47 @@ watch(
   (user) => {
     if (user) {
       maybePromptBindQq()
+      void checkImportantAnnouncements()
     }
   },
 )
+
+let unsubscribeAnnouncement: (() => void) | null = null
 
 onMounted(() => {
   if (userStore.isLoggedIn) {
     notifyStore.connect()
     if (!userStore.user) {
-      void userStore.loadMe().then(() => maybePromptBindQq()).catch(() => {
+      void userStore.loadMe().then(() => {
+        maybePromptBindQq()
+        void checkImportantAnnouncements()
+      }).catch(() => {
         // 令牌失效时由 http 拦截器统一处理
       })
     } else {
       maybePromptBindQq()
+      void checkImportantAnnouncements()
     }
   }
+  unsubscribeAnnouncement = notifyStore.onAnnouncement(() => {
+    void checkImportantAnnouncements()
+  })
   onWindowScroll()
   window.addEventListener('scroll', onWindowScroll, { passive: true })
+  consumeLoginQuery()
 })
 
+watch(
+  () => [route.query.login, route.query.ssoError, route.query.redirect],
+  () => {
+    if (route.query.login !== undefined || route.query.ssoError !== undefined) {
+      consumeLoginQuery()
+    }
+  },
+)
+
 onUnmounted(() => {
+  unsubscribeAnnouncement?.()
   window.removeEventListener('scroll', onWindowScroll)
 })
 </script>
@@ -182,13 +284,27 @@ onUnmounted(() => {
 
         <div class="actions">
           <template v-if="userStore.isLoggedIn">
-            <button type="button" class="actions__user" title="个人资料" @click="profileDialogVisible = true">
-              <el-avatar :size="28" :src="userStore.user?.avatarUrl || undefined" class="actions__avatar">
-                {{ (userStore.user?.nickname || '同').slice(0, 1) }}
-              </el-avatar>
-              <span class="actions__name">{{ userStore.user?.nickname ?? '已登录用户' }}</span>
-            </button>
-            <el-button size="small" @click="handleLogout">退出</el-button>
+            <el-dropdown trigger="click" placement="bottom-end" @command="handleUserCommand">
+              <button type="button" class="actions__user" title="个人菜单">
+                <el-avatar :size="28" :src="userStore.user?.avatarUrl || undefined" class="actions__avatar">
+                  {{ (userStore.user?.nickname || '同').slice(0, 1) }}
+                </el-avatar>
+                <span class="actions__name">{{ userStore.user?.nickname ?? '已登录用户' }}</span>
+                <span class="actions__caret" aria-hidden="true">▾</span>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="profile">个人资料</el-dropdown-item>
+                  <el-dropdown-item command="messages">
+                    站内信
+                    <span v-if="notifyStore.messageUnread > 0" class="menu-badge">{{ formatBadge(notifyStore.messageUnread) }}</span>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="feedback">反馈</el-dropdown-item>
+                  <el-dropdown-item v-if="userStore.permissions.length > 0" command="admin">管理后台</el-dropdown-item>
+                  <el-dropdown-item divided command="logout">退出</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
           <button v-else type="button" class="login-btn" @click="goLogin">
             <span>登录</span>
@@ -223,10 +339,8 @@ onUnmounted(() => {
     </footer>
 
     <el-dialog v-model="loginDialogVisible" title="登录" width="min(520px, 94vw)" destroy-on-close>
-      <LoginPanel @success="onLoginSuccess" />
+      <LoginPanel :redirect="loginRedirect" @success="onLoginSuccess" />
     </el-dialog>
-
-    <ProfileDialog v-model="profileDialogVisible" />
 
     <el-dialog v-model="bindQqVisible" title="绑定 QQ 号，下次使用 QQ 邮箱验证码登录" width="min(500px, 94vw)">
       <p class="bind-qq-tip">
@@ -243,6 +357,26 @@ onUnmounted(() => {
       <template #footer>
         <el-button @click="bindQqVisible = false">暂不绑定</el-button>
         <el-button type="primary" :loading="bindQqSaving" @click="submitBindQq">绑定</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="importantVisible"
+      :title="importantQueue[0]?.title || '重要公告'"
+      width="min(620px, 94vw)"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      :show-close="false"
+    >
+      <template v-if="importantQueue[0]">
+        <p class="important-ann-meta">
+          <el-tag size="small" type="danger" effect="dark">重要公告</el-tag>
+          {{ importantQueue[0].senderNickname || '管理员' }} · {{ importantQueue[0].createdAt }}
+        </p>
+        <p class="important-ann-content">{{ importantQueue[0].content }}</p>
+      </template>
+      <template #footer>
+        <el-button type="primary" :loading="importantSubmitting" @click="acknowledgeImportant">我已知晓</el-button>
       </template>
     </el-dialog>
 
@@ -307,6 +441,27 @@ onUnmounted(() => {
 
 .header--home:not(.header--home-scrolled) .actions__name {
   color: #ffffff;
+}
+
+.header--home:not(.header--home-scrolled) .actions__caret {
+  color: #ffffff;
+}
+
+.actions__caret {
+  color: var(--campus-text-secondary);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.menu-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* 首页已登录时在透明顶栏上展示主导航：白字 + 半透明高亮 */
@@ -458,6 +613,23 @@ onUnmounted(() => {
   color: var(--campus-text-secondary);
   font-size: 15.6px;
   line-height: 1.6;
+}
+
+.important-ann-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--campus-text-secondary);
+  font-size: 14.4px;
+}
+
+.important-ann-content {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+  font-size: 16.8px;
 }
 
 .actions__user {

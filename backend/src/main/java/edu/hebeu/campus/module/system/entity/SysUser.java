@@ -34,6 +34,12 @@ public class SysUser {
     /** 个性签名 */
     private String signature;
 
+    /** 公开主页是否展示学院/专业（1 是 0 否） */
+    private Integer showCollegeMajor;
+
+    /** 公开主页是否展示资料与评论动态（1 是 0 否） */
+    private Integer showActivity;
+
     /** ACTIVE / DISABLED */
     private String status;
 

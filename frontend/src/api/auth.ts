@@ -17,6 +17,8 @@ export interface UserMe {
   avatarUrl?: string
   qq?: string
   signature?: string
+  showCollegeMajor?: boolean
+  showActivity?: boolean
   roles: string[]
   permissions: string[]
 }
@@ -25,6 +27,8 @@ export interface ProfileUpdatePayload {
   nickname: string
   qq?: string
   signature?: string
+  showCollegeMajor?: boolean
+  showActivity?: boolean
 }
 
 /** 修改个人资料（昵称、QQ 号、个性签名） */

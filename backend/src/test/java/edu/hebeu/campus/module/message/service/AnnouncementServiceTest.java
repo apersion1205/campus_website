@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -143,5 +144,62 @@ class AnnouncementServiceTest {
         a.setContent("正文");
         a.setSenderId(1L);
         return a;
+    }
+
+    @Test
+    void publishTargetedAnnouncementPushesOnlyMatchingUsers() {
+        doAnswer(inv -> {
+            Announcement a = inv.getArgument(0);
+            a.setId(8L);
+            return 1;
+        }).when(announcementMapper).insert(any(Announcement.class));
+        SysUser matched = new SysUser();
+        matched.setId(9L);
+        matched.setCollege("计算机学院");
+        when(userMapper.selectList(any())).thenReturn(List.of(matched));
+        when(userMapper.selectCount(any())).thenReturn(1L);
+
+        AnnouncementView view = service.publish(1L,
+                new AnnouncementRequest("定向通知", "仅计算机学院可见", "计算机学院", null, true));
+
+        assertEquals("计算机学院", view.targetCollege());
+        assertEquals(true, view.important());
+        verify(pushService).pushToUser(eq(9L), any());
+        verify(pushService, never()).broadcastAnnouncement(any());
+    }
+
+    @Test
+    void detailRejectsUserOutsideTargetAudience() {
+        Announcement announcement = announcement(6L, "定向公告");
+        announcement.setTargetCollege("计算机学院");
+        when(announcementMapper.selectById(6L)).thenReturn(announcement);
+        SysUser other = new SysUser();
+        other.setId(9L);
+        other.setCollege("土木学院");
+        when(userMapper.selectById(9L)).thenReturn(other);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.detailForUser(9L, 6L));
+        assertEquals(ErrorCode.NOT_FOUND, ex.getErrorCode());
+        verify(readMapper, never()).insert(any(AnnouncementRead.class));
+    }
+
+    @Test
+    void importantUnreadReturnsOnlyUnreadImportantAnnouncements() {
+        Announcement a1 = announcement(11L, "重要一");
+        a1.setImportant(1);
+        Announcement a2 = announcement(12L, "重要二");
+        a2.setImportant(1);
+        when(announcementMapper.selectList(any())).thenReturn(List.of(a1, a2));
+        AnnouncementRead read = new AnnouncementRead();
+        read.setAnnouncementId(11L);
+        read.setUserId(9L);
+        when(readMapper.selectList(any())).thenReturn(List.of(read));
+
+        List<AnnouncementView> unread = service.importantUnread(9L);
+
+        assertEquals(1, unread.size());
+        assertEquals(12L, unread.get(0).id());
+        assertEquals(true, unread.get(0).important());
+        assertEquals("正文", unread.get(0).content());
     }
 }

@@ -514,6 +514,12 @@ onMounted(() => {
         </div>
         <el-table :data="comments" empty-text="暂无评论">
           <el-table-column prop="nickname" label="用户" width="110" />
+          <el-table-column label="回复关系" width="170" show-overflow-tooltip>
+            <template #default="{ row }">
+              <template v-if="row.parentId">回复 @{{ row.replyToNickname || `评论#${row.parentId}` }}</template>
+              <span v-else>—</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="content" label="内容" min-width="220" show-overflow-tooltip />
           <el-table-column label="敏感词" width="90">
             <template #default="{ row }">

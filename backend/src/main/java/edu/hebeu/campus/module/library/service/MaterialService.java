@@ -9,19 +9,26 @@ import edu.hebeu.campus.common.api.PageResult;
 import edu.hebeu.campus.common.exception.BusinessException;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.AttachmentView;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.CommentView;
+import edu.hebeu.campus.module.library.dto.LibraryDtos.LikeResult;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.MaterialDetail;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.MaterialSummary;
 import edu.hebeu.campus.module.library.dto.LibraryDtos.MaterialUpdateRequest;
+import edu.hebeu.campus.module.library.dto.LibraryDtos.RatingResult;
 import edu.hebeu.campus.module.library.entity.FileObject;
 import edu.hebeu.campus.module.library.entity.Material;
 import edu.hebeu.campus.module.library.entity.MaterialAttachment;
 import edu.hebeu.campus.module.library.entity.MaterialComment;
+import edu.hebeu.campus.module.library.entity.MaterialCommentLike;
+import edu.hebeu.campus.module.library.entity.MaterialLike;
 import edu.hebeu.campus.module.library.entity.MaterialRating;
 import edu.hebeu.campus.module.library.mapper.FileObjectMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialAttachmentMapper;
+import edu.hebeu.campus.module.library.mapper.MaterialCommentLikeMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialCommentMapper;
+import edu.hebeu.campus.module.library.mapper.MaterialLikeMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialMapper;
 import edu.hebeu.campus.module.library.mapper.MaterialRatingMapper;
+import org.springframework.dao.DuplicateKeyException;
 import edu.hebeu.campus.module.library.storage.FileStorageService;
 import edu.hebeu.campus.module.system.entity.SysUser;
 import edu.hebeu.campus.module.system.mapper.SysUserMapper;
@@ -36,6 +43,7 @@ import java.math.RoundingMode;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +83,8 @@ public class MaterialService {
     private final CourseService courseService;
     private final FileStorageService fileStorageService;
     private final ViewCountService viewCountService;
+    private final MaterialLikeMapper materialLikeMapper;
+    private final MaterialCommentLikeMapper commentLikeMapper;
 
     public MaterialService(MaterialMapper materialMapper,
                            MaterialAttachmentMapper attachmentMapper,
@@ -84,7 +94,9 @@ public class MaterialService {
                            SysUserMapper userMapper,
                            CourseService courseService,
                            FileStorageService fileStorageService,
-                           ViewCountService viewCountService) {
+                           ViewCountService viewCountService,
+                           MaterialLikeMapper materialLikeMapper,
+                           MaterialCommentLikeMapper commentLikeMapper) {
         this.materialMapper = materialMapper;
         this.attachmentMapper = attachmentMapper;
         this.ratingMapper = ratingMapper;
@@ -94,6 +106,8 @@ public class MaterialService {
         this.courseService = courseService;
         this.fileStorageService = fileStorageService;
         this.viewCountService = viewCountService;
+        this.materialLikeMapper = materialLikeMapper;
+        this.commentLikeMapper = commentLikeMapper;
     }
 
     // ---------- 上传 / 编辑 / 我的上传 ----------
@@ -221,11 +235,39 @@ public class MaterialService {
                 .eq(MaterialComment::getMaterialId, id)
                 .eq(MaterialComment::getStatus, CommentService.STATUS_APPROVED)
                 .orderByAsc(MaterialComment::getCreatedAt, MaterialComment::getId));
-        Map<Long, String> nicknames = userNicknames(comments.stream().map(MaterialComment::getUserId).collect(Collectors.toSet()));
-        List<CommentView> commentViews = comments.stream()
-                .map(c -> new CommentView(c.getId(), c.getUserId(), nicknames.getOrDefault(c.getUserId(), "同学"),
-                        c.getParentId(), c.getContent(), c.getStatus(), c.getSensitiveHit(), c.getCreatedAt()))
-                .toList();
+        // 收集评论作者与回复目标信息（父评论可能已隐藏，需单独补查）
+        Set<Long> userIds = comments.stream().map(MaterialComment::getUserId).collect(Collectors.toSet());
+        Set<Long> parentIds = comments.stream().map(MaterialComment::getParentId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, MaterialComment> parents = new HashMap<>();
+        if (!parentIds.isEmpty()) {
+            commentMapper.selectBatchIds(parentIds).forEach(p -> parents.put(p.getId(), p));
+            parents.values().forEach(p -> userIds.add(p.getUserId()));
+        }
+        Map<Long, SysUser> users = userIds.isEmpty() ? Map.of()
+                : userMapper.selectBatchIds(userIds).stream().collect(Collectors.toMap(SysUser::getId, u -> u, (a, b) -> a));
+        Set<Long> likedCommentIds = currentUserId == null || comments.isEmpty() ? Set.of()
+                : commentLikeMapper.selectList(Wrappers.<MaterialCommentLike>lambdaQuery()
+                        .eq(MaterialCommentLike::getUserId, currentUserId)
+                        .in(MaterialCommentLike::getCommentId, comments.stream().map(MaterialComment::getId).toList()))
+                .stream().map(MaterialCommentLike::getCommentId).collect(Collectors.toSet());
+        List<CommentView> commentViews = comments.stream().map(c -> {
+            SysUser author = users.get(c.getUserId());
+            String nickname = author == null || author.getNickname() == null || author.getNickname().isBlank()
+                    ? "同学" : author.getNickname();
+            String avatarUrl = author == null ? null : author.getAvatarUrl();
+            MaterialComment parent = c.getParentId() == null ? null : parents.get(c.getParentId());
+            Long replyToUserId = parent == null ? null : parent.getUserId();
+            String replyToNickname = null;
+            if (parent != null) {
+                SysUser replyUser = users.get(parent.getUserId());
+                replyToNickname = replyUser == null || replyUser.getNickname() == null || replyUser.getNickname().isBlank()
+                        ? "同学" : replyUser.getNickname();
+            }
+            return new CommentView(c.getId(), c.getUserId(), nickname, avatarUrl, c.getParentId(),
+                    replyToUserId, replyToNickname, c.getContent(), c.getStatus(), c.getSensitiveHit(),
+                    c.getLikeCount() == null ? 0 : c.getLikeCount(), likedCommentIds.contains(c.getId()),
+                    currentUserId != null && currentUserId.equals(c.getUserId()), c.getCreatedAt());
+        }).toList();
 
         Integer myRating = null;
         if (currentUserId != null) {
@@ -234,6 +276,12 @@ public class MaterialService {
             if (rating != null) {
                 myRating = rating.getScore();
             }
+        }
+        boolean liked = false;
+        if (currentUserId != null) {
+            Long likeCount = materialLikeMapper.selectCount(Wrappers.<MaterialLike>lambdaQuery()
+                    .eq(MaterialLike::getMaterialId, id).eq(MaterialLike::getUserId, currentUserId));
+            liked = likeCount != null && likeCount > 0;
         }
         String uploaderNickname = "CRAWLER".equals(material.getOrigin())
                 ? "开源资料" : userNicknames(Set.of(material.getUploaderId())).getOrDefault(material.getUploaderId(), "同学");
@@ -245,11 +293,12 @@ public class MaterialService {
                 myRating, attachmentViews, commentViews,
                 material.getOrigin() == null ? "USER" : material.getOrigin(),
                 material.getSourceUrl(), material.getSourceName(), material.getLicense(),
-                material.getCreatedAt(), material.getUpdatedAt());
+                material.getCreatedAt(), material.getUpdatedAt(),
+                material.getLikeCount() == null ? 0 : material.getLikeCount(), liked);
     }
 
     @Transactional
-    public void rate(Long userId, Long materialId, int score) {
+    public RatingResult rate(Long userId, Long materialId, int score) {
         Material material = materialMapper.selectById(materialId);
         if (material == null || !STATUS_APPROVED.equals(material.getStatus())) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资料不存在或尚未通过审核");
@@ -269,7 +318,8 @@ public class MaterialService {
             existing.setScore(score);
             ratingMapper.updateById(existing);
         } else {
-            return;
+            // 评分未变化：无需重复写库，直接返回当前评分信息
+            return new RatingResult(score, material.getRatingAvg(), material.getRatingCount());
         }
         List<MaterialRating> all = ratingMapper.selectList(Wrappers.<MaterialRating>lambdaQuery().eq(MaterialRating::getMaterialId, materialId));
         int count = all.size();
@@ -279,6 +329,40 @@ public class MaterialService {
                 .eq(Material::getId, materialId)
                 .setSql("rating_avg = {0}", avg)
                 .setSql("rating_count = {0}", count));
+        return new RatingResult(score, avg, count);
+    }
+
+    /** 资料点赞/取消点赞（幂等切换），返回点赞状态与总数 */
+    @Transactional
+    public LikeResult toggleLike(Long userId, Long materialId) {
+        Material material = materialMapper.selectById(materialId);
+        if (material == null || !STATUS_APPROVED.equals(material.getStatus())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "资料不存在或尚未通过审核");
+        }
+        MaterialLike existing = materialLikeMapper.selectOne(Wrappers.<MaterialLike>lambdaQuery()
+                .eq(MaterialLike::getMaterialId, materialId)
+                .eq(MaterialLike::getUserId, userId));
+        boolean liked;
+        if (existing != null) {
+            materialLikeMapper.deleteById(existing.getId());
+            liked = false;
+        } else {
+            MaterialLike like = new MaterialLike();
+            like.setMaterialId(materialId);
+            like.setUserId(userId);
+            try {
+                materialLikeMapper.insert(like);
+            } catch (DuplicateKeyException ignored) {
+                // 并发重复点赞按已点赞处理
+            }
+            liked = true;
+        }
+        Long count = materialLikeMapper.selectCount(Wrappers.<MaterialLike>lambdaQuery().eq(MaterialLike::getMaterialId, materialId));
+        long total = count == null ? 0 : count;
+        materialMapper.update(null, Wrappers.<Material>lambdaUpdate()
+                .eq(Material::getId, materialId)
+                .setSql("like_count = {0}", total));
+        return new LikeResult(liked, total);
     }
 
     // ---------- 管理端审核 ----------
@@ -410,7 +494,7 @@ public class MaterialService {
                 m.getRatingCount(), m.getCommentCount(), attachmentCounts.getOrDefault(m.getId(), 0L).intValue(),
                 m.getViewCount(), m.getOrigin() == null ? "USER" : m.getOrigin(),
                 m.getSourceUrl(), m.getSourceName(), m.getLicense(),
-                m.getCreatedAt(), m.getUpdatedAt())).toList();
+                m.getCreatedAt(), m.getUpdatedAt(), m.getLikeCount() == null ? 0 : m.getLikeCount())).toList();
     }
 
     private Map<Long, String> userNicknames(Set<Long> userIds) {

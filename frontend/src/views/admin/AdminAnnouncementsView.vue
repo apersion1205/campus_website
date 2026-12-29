@@ -25,12 +25,30 @@ async function load(): Promise<void> {
   }
 }
 
-const publishDialog = reactive({ visible: false, saving: false, title: '', content: '' })
+const publishDialog = reactive({
+  visible: false,
+  saving: false,
+  title: '',
+  content: '',
+  targetCollege: '',
+  targetMajor: '',
+  important: false,
+})
 
 function openPublish(): void {
   publishDialog.title = ''
   publishDialog.content = ''
+  publishDialog.targetCollege = ''
+  publishDialog.targetMajor = ''
+  publishDialog.important = false
   publishDialog.visible = true
+}
+
+function audienceText(item: AnnouncementItem): string {
+  const parts: string[] = []
+  if (item.targetCollege) parts.push(item.targetCollege)
+  if (item.targetMajor) parts.push(item.targetMajor)
+  return parts.length > 0 ? parts.join(' / ') : '全员'
 }
 
 async function submitPublish(): Promise<void> {
@@ -42,8 +60,16 @@ async function submitPublish(): Promise<void> {
   }
   publishDialog.saving = true
   try {
-    await adminApi.publishAnnouncement({ title, content })
-    ElMessage.success('公告已发布，所有用户将收到未读提醒')
+    await adminApi.publishAnnouncement({
+      title,
+      content,
+      targetCollege: publishDialog.targetCollege.trim() || undefined,
+      targetMajor: publishDialog.targetMajor.trim() || undefined,
+      important: publishDialog.important,
+    })
+    const audience = publishDialog.targetCollege.trim() || publishDialog.targetMajor.trim()
+      ? '匹配的学院/专业用户' : '所有用户'
+    ElMessage.success(`公告已发布，${audience}将收到未读提醒`)
     publishDialog.visible = false
     page.value = 1
     await load()
@@ -94,7 +120,15 @@ onMounted(load)
     </div>
 
     <el-table v-loading="loading" :data="items" empty-text="暂无公告">
-      <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
+      <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip>
+        <template #default="{ row }">
+          <el-tag v-if="row.important" size="small" type="warning" effect="dark" style="margin-right: 6px">重要</el-tag>
+          {{ row.title }}
+        </template>
+      </el-table-column>
+      <el-table-column label="面向" width="180" show-overflow-tooltip>
+        <template #default="{ row }">{{ audienceText(row) }}</template>
+      </el-table-column>
       <el-table-column prop="senderNickname" label="发布人" width="110" />
       <el-table-column label="发布时间" width="170">
         <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
@@ -135,6 +169,17 @@ onMounted(load)
             placeholder="请输入公告正文（请勿包含敏感词）"
           />
         </el-form-item>
+        <div class="form-row">
+          <el-form-item label="目标学院（留空表示不限）">
+            <el-input v-model="publishDialog.targetCollege" maxlength="64" placeholder="如：计算机与信息工程学院" />
+          </el-form-item>
+          <el-form-item label="目标专业（留空表示不限）">
+            <el-input v-model="publishDialog.targetMajor" maxlength="64" placeholder="如：计算机科学与技术" />
+          </el-form-item>
+        </div>
+        <el-form-item label="重要公告（未读时用户登录后强制弹窗提醒）">
+          <el-switch v-model="publishDialog.important" />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="publishDialog.visible = false">取消</el-button>
@@ -145,8 +190,10 @@ onMounted(load)
     <el-dialog v-model="viewDialog.visible" :title="viewDialog.item?.title || '公告详情'" width="min(600px, 92vw)">
       <template v-if="viewDialog.item">
         <p class="view-meta">
-          {{ viewDialog.item.senderNickname }} · {{ formatDateTime(viewDialog.item.createdAt) }} · 已读
-          {{ viewDialog.item.readCount ?? 0 }} / {{ viewDialog.item.totalUsers ?? 0 }}
+          {{ viewDialog.item.senderNickname }} · {{ formatDateTime(viewDialog.item.createdAt) }} · 面向：
+          {{ audienceText(viewDialog.item) }}
+          <template v-if="viewDialog.item.important"> · 重要公告</template>
+          · 已读 {{ viewDialog.item.readCount ?? 0 }} / {{ viewDialog.item.totalUsers ?? 0 }}
         </p>
         <p class="view-content">{{ viewDialog.item.content }}</p>
       </template>
@@ -177,6 +224,12 @@ onMounted(load)
 .pager {
   margin-top: 12px;
   justify-content: center;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .view-meta {

@@ -10,10 +10,13 @@ import edu.hebeu.campus.infra.AesGcmCrypto;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
 import edu.hebeu.campus.module.jw.entity.JwSession;
 import edu.hebeu.campus.module.jw.mapper.JwSessionMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -45,6 +48,8 @@ import java.util.Objects;
  */
 @Component
 public class ZfV9JwAdapter implements JwAdapter {
+
+    private static final Logger log = LoggerFactory.getLogger(ZfV9JwAdapter.class);
 
     public static final String CODE = "zf-v9";
     private static final String USER_AGENT =
@@ -215,6 +220,30 @@ public class ZfV9JwAdapter implements JwAdapter {
                 throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务成绩接口返回异常，请稍后重试");
             }
             return ZfV9Parser.parseGrades(objectMapper.readTree(trimmed), term[0], term[1]);
+        });
+    }
+
+    @Override
+    public JwStudentProfile fetchProfile(Long userId) {
+        return withSession(userId, session -> {
+            String base = baseUrl();
+            HttpResult result = get(base + "/xsxxxggl/xsgrxxwh_cxXsgrxx.html?gnmkdm=N100808", session.cookies(),
+                    base + "/xtgl/index_initMenu.html?jsdm=xs");
+            if (isExpired(result)) {
+                throw new SessionExpiredException();
+            }
+            if (result.status >= 400) {
+                throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "教务系统返回异常（HTTP " + result.status + "）");
+            }
+            JwStudentProfile profile = ZfV9Parser.parseStudentProfile(result.body);
+            if (profile.name() == null && profile.studentNo() == null) {
+                String title = Jsoup.parse(result.body).title();
+                log.warn("教务学籍信息解析为空 status={} length={} title={} location={} hasStuInfo={}",
+                        result.status, result.body.length(), title, result.location,
+                        result.body.contains("xsgrxxwh"));
+                throw new BusinessException(ErrorCode.JW_UNAVAILABLE, "未解析到教务学籍信息，请稍后重试");
+            }
+            return profile;
         });
     }
 

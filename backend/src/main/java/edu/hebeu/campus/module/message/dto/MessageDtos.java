@@ -35,11 +35,20 @@ public final class MessageDtos {
 
     public record AnnouncementRequest(
             @NotBlank(message = "公告标题不能为空") @Size(max = 128, message = "公告标题不超过 128 字") String title,
-            @NotBlank(message = "公告正文不能为空") @Size(max = 10000, message = "公告正文不超过 10000 字") String content) {
+            @NotBlank(message = "公告正文不能为空") @Size(max = 10000, message = "公告正文不超过 10000 字") String content,
+            @Size(max = 64, message = "目标学院不超过 64 字") String targetCollege,
+            @Size(max = 64, message = "目标专业不超过 64 字") String targetMajor,
+            Boolean important) {
+
+        /** 兼容旧调用：不限定学院/专业、普通公告 */
+        public AnnouncementRequest(String title, String content) {
+            this(title, content, null, null, null);
+        }
     }
 
     public record AnnouncementView(Long id, String title, String content, Long senderId, String senderNickname,
-                                   boolean read, Long readCount, Long totalUsers, LocalDateTime createdAt) {
+                                   boolean read, Long readCount, Long totalUsers, LocalDateTime createdAt,
+                                   String targetCollege, String targetMajor, Boolean important) {
     }
 
     /** WebSocket 私信推送负载（/user/queue/notify） */

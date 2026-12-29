@@ -26,4 +26,10 @@ public final class JwDtos {
     public record JwGrade(String jwId, String courseName, BigDecimal credit, String score, String gpa,
                           String termName, String courseType) {
     }
+
+    /** 教务学籍信息（来自正方学生个人信息页面） */
+    public record JwStudentProfile(String studentNo, String name, String college, String major,
+                                   String className, String grade, String gender, String nation,
+                                   String politicalStatus) {
+    }
 }

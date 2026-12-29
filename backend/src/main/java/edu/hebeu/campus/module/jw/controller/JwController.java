@@ -8,6 +8,7 @@ import edu.hebeu.campus.module.jw.dto.JwApiDtos.JwStatus;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwCourse;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwExam;
 import edu.hebeu.campus.module.jw.dto.JwDtos.JwGrade;
+import edu.hebeu.campus.module.jw.dto.JwDtos.JwStudentProfile;
 import edu.hebeu.campus.module.jw.service.JwService;
 import edu.hebeu.campus.security.LoginUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -86,6 +87,12 @@ public class JwController {
                                       @RequestParam(required = false) Integer xnm,
                                       @RequestParam(required = false) Integer xqm) {
         return Result.ok(jwService.exams(principal.id(), xnm, xqm));
+    }
+
+    @Operation(summary = "教务学籍信息（姓名、学号、学院、专业、班级等，自动同步到个人资料）")
+    @GetMapping("/profile")
+    public Result<JwStudentProfile> profile(@AuthenticationPrincipal LoginUser principal) {
+        return Result.ok(jwService.profile(principal.id()));
     }
 
     @Operation(summary = "导入考试安排到事务日历（幂等，冲突跳过）")
